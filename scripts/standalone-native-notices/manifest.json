@@ -3,14 +3,17 @@
     "SOURCES.md",
     "FreeTDS-COPYING_LIB.txt",
     "OpenSSL-modern-LICENSE.txt",
-    "PostgreSQL-COPYRIGHT"
+    "PostgreSQL-COPYRIGHT",
+    "cryptography-rust-NOTICES.txt",
+    "libyaml-0.2.6-License"
   ],
   "linux-x86_64": {
     "wheels": [
       "psycopg-binary==3.3.9 --hash=sha256:0953c1b94c73f97efce5b8fb1dad85cf5e4085b94902e439e27e6805ebc8be99",
       "pymssql==2.4.6 --hash=sha256:3369b93e35d99cbdb428dd6a237b407abe825c889a7d983494e778c906d474b8",
       "cffi==2.1.1 --hash=sha256:34e261f78cb6ceaaa36f42f2613f4380d94d9c759a9c73c769ee6e0247364632",
-      "PyYAML==6.0.4 --hash=sha256:622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee"
+      "PyYAML==6.0.4 --hash=sha256:622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee",
+      "cryptography==50.0.2 --hash=sha256:9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079"
     ],
     "notices": [
       "krb5-1.22.2-NOTICE",
@@ -28,14 +31,15 @@
       "AlmaLinux-libselinux-2.9-11.el8_10-LICENSE",
       "AlmaLinux-pcre2-10.32-3.el8_6-COPYING",
       "AlmaLinux-pcre2-10.32-3.el8_6-LICENCE",
-      "libffi-3.4.6-LICENSE",
-      "libyaml-0.2.6-License"
+      "libffi-3.4.6-LICENSE"
     ]
   },
   "macos-arm64": {
     "wheels": [
       "psycopg-binary==3.3.9 --hash=sha256:4c064e4d9f5c6a59b975c6d7f6e2f03cab164359cfd3a592817db97f8b0f463a",
-      "pymssql==2.4.5 --hash=sha256:29e9a463fc19a1029a33df49f29e2f736bf97e511de48e690864c4572a9f8979"
+      "pymssql==2.4.5 --hash=sha256:29e9a463fc19a1029a33df49f29e2f736bf97e511de48e690864c4572a9f8979",
+      "cryptography==50.0.2 --hash=sha256:fa8f5efb344d6908a1ce62f4a24e2e5780f825d6f53f5f50ec5ffacac72936cb",
+      "PyYAML==6.0.4 --hash=sha256:730788375056c43d3ac15bd894c9cd2fb7a931a38b302f408620c64b3ef176ed"
     ],
     "notices": [
       "krb5-1.22.2-NOTICE",
@@ -46,7 +50,9 @@
   "windows-x86_64": {
     "wheels": [
       "psycopg-binary==3.3.9 --hash=sha256:75dc9ebbad779969174e59422c71444c2bd8d0362d5758a7b6f500eff11aa4ac",
-      "pymssql==2.4.6 --hash=sha256:76fccef34fced00b5b9bbe5e30bc6735f13add5a490f10228c2da804a62b7455"
+      "pymssql==2.4.6 --hash=sha256:76fccef34fced00b5b9bbe5e30bc6735f13add5a490f10228c2da804a62b7455",
+      "cryptography==50.0.2 --hash=sha256:7afa5a6602a9f29af1f3a2965f831bae7c9d5d597b7cbb716d41ab3b7d89879c",
+      "PyYAML==6.0.4 --hash=sha256:0db75f402e99c25239003a499c214a61947b4ef5312af34711d4c63e5c179318"
     ],
     "notices": [
       "lz4-1.10.0-LICENSE",

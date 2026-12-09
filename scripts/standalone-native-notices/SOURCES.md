@@ -22,10 +22,30 @@ renames the linked symbol to `cffistatic_ffi_call`, which is present in the
 bundled extension. The accompanying [libffi notice](https://github.com/libffi/libffi/blob/3d0ce1e6fcf19f853894862abcbac0ae78a7be60/LICENSE)
 is distinct from the Debian libffi8 notice for the shared runtime library.
 
-The Linux CPython 3.11 PyYAML 6.0.4 extension reports libyaml 0.2.6.
+The Linux, Windows and macOS CPython 3.11 PyYAML 6.0.4 extensions embed
+libyaml 0.2.6. On macOS the extension exports libyaml’s version functions and
+links only to libSystem. The Windows extension contains the 0.2.6 version
+string and has no libyaml DLL dependency.
 The [wheel workflow](https://github.com/yaml/pyyaml/blob/575f0e87bcc3b95f4df8da4aaddb0bef4e4553fc/.github/workflows/ci.yaml#L31-L34)
 selects that version and the [build recipe](https://github.com/yaml/pyyaml/blob/575f0e87bcc3b95f4df8da4aaddb0bef4e4553fc/packaging/build/libyaml.sh)
 builds the library statically. The archive includes the [libyaml notice](https://github.com/yaml/libyaml/blob/fc96aa689026e314f2177e69a2903ef045aec571/License).
+
+The three pinned cryptography 50.0.2 wheels have the same 25 required external
+Rust crates in their CycloneDX SBOMs. `cryptography-rust-NOTICES.txt` lists
+each crate archive's SHA-256 and the paths and text of its license and notice
+files. Identical texts are listed once with all their paths. The seven in-tree
+cryptography crates are part of the cryptography source distribution included
+in the source companion.
+
+When updating cryptography, run the following for each platform's pinned wheel
+and compare all three outputs before replacing the shared notice. The generator
+verifies the wheel against the audit manifest and every downloaded crate
+against the wheel's SBOM.
+
+```sh
+python scripts/generate_cryptography_notices.py --wheel "$wheel" --output /tmp/cryptography-rust-NOTICES.txt
+cmp /tmp/cryptography-rust-NOTICES.txt scripts/standalone-native-notices/cryptography-rust-NOTICES.txt
+```
 
 Upstream source references:
 

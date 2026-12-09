@@ -380,3 +380,25 @@ def test_linux_native_notices_include_the_licenses_of_statically_linked_libffi_a
     ):
         assert name in notices, f"static dependency notice missing: {name}"
         assert hashlib.sha256(notices[name]).hexdigest() == digest
+
+
+@pytest.mark.parametrize("target", ["linux-x86_64", "macos-arm64", "windows-x86_64"])
+def test_frozen_cryptography_carries_its_rust_dependency_notices(target):
+    from build_standalone import native_notice_files
+
+    notices = native_notice_files(target)
+    name = "cryptography-rust-NOTICES.txt"
+    assert name in notices, "the standalone archive lacks cryptography's Rust dependency notices"
+    for component in [b"asn1", b"openssl-sys", b"base64", b"unicode-ident"]:
+        assert component in notices[name]
+
+
+@pytest.mark.parametrize("target", ["macos-arm64", "windows-x86_64"])
+def test_pyyaml_ships_the_bundled_libyaml_notice(target):
+    from build_standalone import native_notice_files
+
+    linux = native_notice_files("linux-x86_64")
+    notices = native_notice_files(target)
+    name = "libyaml-0.2.6-License"
+    assert name in notices, "the frozen PyYAML extension lacks its libyaml notice"
+    assert notices[name] == linux[name]
