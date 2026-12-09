@@ -74,6 +74,29 @@ provide the corresponding sources and relinking materials where applicable,
 including for the statically linked FreeTDS extensions on each target. The
 Linux companion provides a source rebuild and shared-library replacement below.
 
+## Debian runtime sources
+
+For the Linux x86-64 tarball and Debian package, CI also builds
+`dblift-<version>-debian-sources.tar.gz`. Its manifest lists both artifact
+digests and maps the eight bundled Debian library packages to their Debian
+source package names and versions. The builder checks the binary versions
+recorded in both artifacts, verifies each source descriptor against the
+SHA-256 pinned in `debian-sources.json`, and checks the size and SHA-256 of
+every source file listed in that descriptor. Source downloads use the dated
+Debian snapshot in the pin.
+
+To build the companion locally, put the Linux tarball, the matching `.deb`
+and both checksum files in `standalone-dist`. Run the following from the
+repository root with Python 3.11, curl and ar available.
+
+```sh
+python scripts/build_standalone_debian_sources.py --artifact-dir standalone-dist --output-dir standalone-dist
+```
+
+After extracting the source companion, run `sha256sum --check SHA256SUMS`.
+On Debian, for example, run `dpkg-source -x sources/libffi/*.dsc` from the
+extracted directory to unpack libffi with its Debian changes.
+
 ## Driver source archive
 
 The Linux rehearsal produces one companion archive for all three targets, named

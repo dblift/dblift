@@ -1,48 +1,20 @@
 """Build the source companion for the audited standalone driver wheels."""
 
 import argparse
-import errno
-import filecmp
 import json
-import subprocess
 import tempfile
 from pathlib import Path
 
 from build_standalone import (
     SCRIPT_DIR,
     TARGETS,
-    make_archive,
     native_notice_files,
     read_release_wheel,
-    record_checksum,
     sha256,
 )
+from standalone_sources import download, write_source_archive
 
 NOTICES = SCRIPT_DIR / "standalone-native-notices"
-
-
-def download(url, destination):
-    subprocess.run(
-        [
-            "curl",
-            "--fail",
-            "--silent",
-            "--show-error",
-            "--location",
-            "--proto",
-            "=https",
-            "--proto-redir",
-            "=https",
-            "--retry",
-            "3",
-            "--max-time",
-            "180",
-            "--output",
-            destination,
-            url,
-        ],
-        check=True,
-    )
 
 
 def build(wheel_dir, output_dir):
@@ -85,32 +57,7 @@ def build(wheel_dir, output_dir):
             (bundle / name).write_bytes((NOTICES / name).read_bytes())
         (bundle / "SHA256SUMS").write_text("".join(checksums), encoding="utf-8")
 
-        # Publish the archive and checksum as one directory after verification.
-        staged = workspace / basename
-        staged.mkdir()
-        archive = staged / f"{basename}.tar.gz"
-        # The source tar carries ordinary data files, independent of the build umask.
-        for member in bundle.rglob("*"):
-            member.chmod(0o755 if member.is_dir() else 0o644)
-        make_archive(bundle, archive)
-        record_checksum(archive)
-        destination = output_dir / basename
-        try:
-            staged.rename(destination)
-        except OSError as exc:
-            if exc.errno not in (errno.EEXIST, errno.ENOTEMPTY):
-                raise
-            existing = list(destination.iterdir())
-            if {path.name for path in existing} != {path.name for path in staged.iterdir()} or any(
-                path.is_symlink()
-                or not path.is_file()
-                or not filecmp.cmp(staged / path.name, path, shallow=False)
-                for path in existing
-            ):
-                raise ValueError(
-                    f"Different driver source archive already exists: {destination}"
-                ) from exc
-    return destination / archive.name
+        return write_source_archive(bundle, output_dir, basename, "driver")
 
 
 if __name__ == "__main__":

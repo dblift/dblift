@@ -1,0 +1,58 @@
+{
+  "libbz2-1.0": {
+    "version": "1.0.8-5+b1",
+    "source": "bzip2",
+    "source_version": "1.0.8-5",
+    "dsc_url": "https://snapshot.debian.org/archive/debian/20261125T000000Z/pool/main/b/bzip2/bzip2_1.0.8-5.dsc",
+    "dsc_sha256": "ed9c40f4de3f9e064535e15eac1c61a0f606763db98f4579dbc04067b94a8944"
+  },
+  "libffi8": {
+    "version": "3.4.4-1",
+    "source": "libffi",
+    "source_version": "3.4.4-1",
+    "dsc_url": "https://snapshot.debian.org/archive/debian/20261125T000000Z/pool/main/libf/libffi/libffi_3.4.4-1.dsc",
+    "dsc_sha256": "21c9ef156b6766535cb014e0765142c8104ffbcd73f003ecfa80cfb314baa4f0"
+  },
+  "libgcc-s1": {
+    "version": "12.2.0-14+deb12u1",
+    "source": "gcc-12",
+    "source_version": "12.2.0-14+deb12u1",
+    "dsc_url": "https://snapshot.debian.org/archive/debian/20261125T000000Z/pool/main/g/gcc-12/gcc-12_12.2.0-14+deb12u1.dsc",
+    "dsc_sha256": "3aed0b189189c744dc9f4b74798a51d3e512ea85e492568db788a927c88e20ba"
+  },
+  "liblzma5": {
+    "version": "5.4.1-1+deb12u2",
+    "source": "xz-utils",
+    "source_version": "5.4.1-1+deb12u2",
+    "dsc_url": "https://snapshot.debian.org/archive/debian-security/20261125T000000Z/pool/updates/main/x/xz-utils/xz-utils_5.4.1-1+deb12u2.dsc",
+    "dsc_sha256": "bffc9917562b5787661379621bb1f7510bf7271b03d8ce4181cebc84b90d3c35"
+  },
+  "libsqlite3-0": {
+    "version": "3.40.1-2+deb12u2",
+    "source": "sqlite3",
+    "source_version": "3.40.1-2+deb12u2",
+    "dsc_url": "https://snapshot.debian.org/archive/debian/20261125T000000Z/pool/main/s/sqlite3/sqlite3_3.40.1-2+deb12u2.dsc",
+    "dsc_sha256": "ee3459ae9d00939741c7708fc1b8ce1bde12d8c3fb1dfa005bbbc8651d884e23"
+  },
+  "libssl3": {
+    "version": "3.0.22-1~deb12u2",
+    "source": "openssl",
+    "source_version": "3.0.22-1~deb12u2",
+    "dsc_url": "https://snapshot.debian.org/archive/debian-security/20261125T000000Z/pool/updates/main/o/openssl/openssl_3.0.22-1~deb12u2.dsc",
+    "dsc_sha256": "7c45299a4363febec120676393d4314841c7c50da244a6e6a256f072d632d337"
+  },
+  "libuuid1": {
+    "version": "2.38.1-5+deb12u3",
+    "source": "util-linux",
+    "source_version": "2.38.1-5+deb12u3",
+    "dsc_url": "https://snapshot.debian.org/archive/debian/20261125T000000Z/pool/main/u/util-linux/util-linux_2.38.1-5+deb12u3.dsc",
+    "dsc_sha256": "0fe5fcd2b83d0465e32ca5cb9d8319e9b6fbf14c9a69abfd7ea905e45fa90b67"
+  },
+  "zlib1g": {
+    "version": "1:1.2.13.dfsg-1",
+    "source": "zlib",
+    "source_version": "1:1.2.13.dfsg-1",
+    "dsc_url": "https://snapshot.debian.org/archive/debian/20261125T000000Z/pool/main/z/zlib/zlib_1.2.13.dfsg-1.dsc",
+    "dsc_sha256": "3fa1e6b2fc525062aa88207dda52fed8e045373c809d362fe8a2bfbf7cf515a8"
+  }
+}
