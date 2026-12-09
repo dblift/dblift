@@ -78,3 +78,16 @@ def test_linux_rehearsal_installs_the_debian_package_without_network():
         "--network none" in run and "apt-get install" in run and ".deb" in run
         for run in linux_steps
     ), "the offline Linux rehearsal must install the actual .deb with APT"
+
+
+def test_linux_rehearses_the_driver_source_archive_before_recording_checksums():
+    workflow = yaml.safe_load((WORKFLOWS / "build-standalone.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["build"]["steps"]
+    index = next(i for i, step in enumerate(steps) if "GITHUB_STEP_SUMMARY" in step.get("run", ""))
+    assert any(
+        step.get("if") == "runner.os == 'Linux'"
+        and "build_standalone_driver_sources.py" in step.get("run", "")
+        and "release-wheel" in step["run"]
+        and "standalone-dist" in step["run"]
+        for step in steps[:index]
+    ), "native qualification must build the matching driver sources alongside its binaries"

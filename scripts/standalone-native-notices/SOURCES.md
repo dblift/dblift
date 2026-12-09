@@ -1,7 +1,7 @@
 # Native components of the standalone DBLift package
 
 This directory adds notices for the identified native components of the
-Psycopg Binary and pymssql wheels listed in `audited-wheels.txt`. See the parent
+wheels listed in `audited-wheels.txt`. See the parent
 directory for Python package notices and hashes of the bundled native files.
 
 ## Sources by target
@@ -10,11 +10,22 @@ directory for Python package notices and hashes of the bundled native files.
 | --- | --- | --- |
 | Psycopg Binary 3.3.9, Linux x86-64 and macOS arm64 | libpq 18.6, OpenSSL 3.5.9, MIT Kerberos 1.22.2 and OpenLDAP 2.6.16 | [Matched wheel build](https://github.com/psycopg/psycopg/actions/runs/43127304274) and [native build recipe](https://github.com/psycopg/psycopg/blob/bced8a8993064a378d5ca852215d99f73f4c6cae/tools/ci/build_libpq.sh) |
 | Psycopg Binary 3.3.9, Linux x86-64 | libcom_err from e2fsprogs 1.42.9-19.el7, keyutils 1.5.8-3.el7, Cyrus SASL 2.1.26-24.el7_9 and libxcrypt 4.5.2 | The ELF build IDs for libcom_err, keyutils and Cyrus SASL match the manylinux build image RPM files. The libxcrypt file matches the auditwheel hash prefix and the image's pkg-config version. |
-| Psycopg Binary 3.3.9, Windows x64 | libpq 18.4, OpenSSL 3.6.5, LZ4 1.10.0 and zlib 1.3.2 | [Matched Windows wheel build](https://github.com/psycopg/psycopg/actions/runs/43127304274) and its vcpkg configuration |
+| Psycopg Binary 3.3.9, Windows x64 | libpq 18.4, OpenSSL 3.6.5, LZ4 1.10.0 and zlib 1.3.2 | [Matched Windows wheel build](https://github.com/psycopg/psycopg/actions/runs/43127304274) and its [runner image](https://github.com/actions/runner-images/blob/win25-vs2026/20261103.298/images/windows/Windows2025-VS2026-Readme.md). The [vcpkg checkout](https://github.com/microsoft/vcpkg/tree/afa249f12f52ed8a3b919f195495ba8b330288d1) contains the patches applied by libpq 18.4#2, OpenSSL 3.6.5#2, LZ4 1.10.0 and zlib 1.3.2#2. |
 | pymssql 2.4.6, Linux x86-64 | Statically linked FreeTDS 1.5.19, OpenSSL from AlmaLinux RPM `openssl-libs-1.1.1k-18.el8_6.x86_64` | [Matched Linux wheel build](https://github.com/pymssql/pymssql/actions/runs/40436287488/job/121965692619) and [AlmaLinux advisory](https://errata.almalinux.org/8/ALSA-2026-85968.html). The ELF build IDs and auditwheel hash prefixes for libssl and libcrypto match the RPM. |
 | pymssql 2.4.6, Linux x86-64 | libcom_err, libgssapi_krb5, libk5crypto, libkrb5, libkrb5support, libkeyutils, libpcre2-8 and libselinux | The ELF build IDs and auditwheel hash prefixes match the AlmaLinux 8 binary RPMs listed with their source RPMs below. |
 | pymssql 2.4.5, macOS arm64 | Statically linked FreeTDS 1.5.19, OpenSSL 3.6.3 | [Matched macOS wheel build](https://github.com/pymssql/pymssql/actions/runs/39343251230/job/118369636627) and the version string in the bundled libcrypto |
-| pymssql 2.4.6, Windows x64 | Statically linked FreeTDS 1.5.19, OpenSSL 4.0.3 in the compiled extension | [Matched Windows wheel build](https://github.com/pymssql/pymssql/actions/runs/40436287488/job/121965614293) and the version strings in the compiled extension |
+| pymssql 2.4.6, Windows x64 | Statically linked FreeTDS 1.5.19, win-iconv 0.0.8 and OpenSSL 4.0.3 | [Matched Windows wheel build](https://github.com/pymssql/pymssql/actions/runs/40436287488/job/121965614293) and the win-iconv download and static build in its log, and the version strings in the compiled extension |
+
+The Linux CPython 3.11 cffi 2.1.1 wheel statically links libffi 3.4.6.
+The [upstream build](https://github.com/python-cffi/cffi/blob/fd33e7700f0ebafe6f30bd5053f13327221b77a2/.github/workflows/ci.yaml#L167-L180)
+renames the linked symbol to `cffistatic_ffi_call`, which is present in the
+bundled extension. The accompanying [libffi notice](https://github.com/libffi/libffi/blob/3d0ce1e6fcf19f853894862abcbac0ae78a7be60/LICENSE)
+is distinct from the Debian libffi8 notice for the shared runtime library.
+
+The Linux CPython 3.11 PyYAML 6.0.4 extension reports libyaml 0.2.6.
+The [wheel workflow](https://github.com/yaml/pyyaml/blob/575f0e87bcc3b95f4df8da4aaddb0bef4e4553fc/.github/workflows/ci.yaml#L31-L34)
+selects that version and the [build recipe](https://github.com/yaml/pyyaml/blob/575f0e87bcc3b95f4df8da4aaddb0bef4e4553fc/packaging/build/libyaml.sh)
+builds the library statically. The archive includes the [libyaml notice](https://github.com/yaml/libyaml/blob/fc96aa689026e314f2177e69a2903ef045aec571/License).
 
 Upstream source references:
 
@@ -60,4 +71,55 @@ RPMs. The krb5-libs `LICENSE` and `NOTICE` shipped by that RPM are byte-identica
 These references record provenance for the identified components. Before public
 redistribution, complete the audit of the other bundled native components and
 provide the corresponding sources and relinking materials where applicable,
-including for the statically linked FreeTDS extensions.
+including for the statically linked FreeTDS extensions on each target. The
+Linux companion provides a source rebuild and shared-library replacement below.
+
+## Driver source archive
+
+The Linux rehearsal produces one companion archive for all three targets, named
+`dblift-<version>-driver-sources.tar.gz`. Its `manifest.json` identifies the
+DBLift wheel by SHA-256 and maps each target's audited dependency wheel hashes
+to the upstream archives in `sources/`. Release builds take the published
+universal wheel from PyPI. In a PR or manual rehearsal each runner builds its
+own wheel, so the companion records the Linux runner's DBLift wheel digest.
+The Psycopg and pymssql checkouts include their wheel build recipes. In the
+extracted directory, run `sha256sum --check SHA256SUMS` to verify the files.
+
+
+### Rebuild pymssql with shared FreeTDS on Linux
+
+Extract the companion in your current directory. Use the following command on a
+Docker host to build two CPython 3.11 extension modules and `libsybdb.so.5` in
+a new `relink-output/replacement` directory. The builder uses the verified
+FreeTDS and pymssql sources from the companion. It needs network access for
+pymssql's Python build dependencies.
+
+```sh
+mkdir -p relink-output
+docker run --rm --platform linux/amd64 \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD:/kit:ro" -v "$PWD/relink-output:/out" \
+  python:3.11-bookworm@sha256:44a0a52367a650db49c0a09d2ecf3abf3940061538a3ec6ae456ba251bd3b149 \
+  sh /kit/relink-freetds-linux.sh /kit/sources /out/replacement
+```
+
+The script accepts an optional third argument naming a FreeTDS patch to apply
+with `patch -p1` after checking both input archives. Keep the patch in the
+mounted directory and pass its path under `/kit`.
+
+On Debian 12 x86-64, extract the matching Linux CLI archive into a fresh
+directory named `cli-copy`. Install the rebuilt files in that copy:
+
+```sh
+cp relink-output/replacement/pymssql/*.so cli-copy/_internal/pymssql/
+cp relink-output/replacement/libsybdb.so.5 cli-copy/_internal/
+DBLIFT_DB_URL='mssql+pymssql://standalone:standalone@127.0.0.1:1433/standalone' \
+  DBLIFT_DB_CONNECTION_TIMEOUT=3 LD_DEBUG=libs \
+  ./cli-copy/dblift --log-level debug db check-connection >relink-probe.log 2>&1
+grep 'calling init: .*_internal/libsybdb.so.5' relink-probe.log
+```
+
+With an unused loopback port the connection check exits nonzero. The loader
+line identifies the replacement library. This probe exercises the frozen CLI's
+driver loading and connection attempt. A live SQL Server migration, builds on
+other platforms, and reproduction of the original static wheel are separate checks.

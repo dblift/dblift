@@ -14,6 +14,7 @@ on:
       - .github/workflows/publish-pypi.yml
       - pyproject.toml
       - scripts/build_standalone.py
+      - scripts/build_standalone_driver_sources.py
       - 'scripts/standalone-*.requirements.txt'
       - 'scripts/standalone-native-notices/**'
       - tests/smoke/smoke_standalone.py
@@ -136,6 +137,14 @@ jobs:
               test ! -e /usr/lib/dblift
             ' _ "$VERSION"
 
+      - name: Verify standalone driver sources
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python scripts/build_standalone_driver_sources.py --wheel-dir release-wheel --output-dir standalone-dist
+          cd standalone-dist/dblift-*-driver-sources
+          sha256sum --check ./*.sha256
+
       - name: Record the tested artifact checksums
         # Public workflow readers can download artifacts. Keep the archive on
         # the runner while the redistribution evidence is under review.
@@ -145,5 +154,6 @@ jobs:
             printf '### Standalone artifacts tested\n\n'
             printf '```text\n'
             cat standalone-dist/*.sha256
+            if [[ "$RUNNER_OS" == Linux ]]; then cat standalone-dist/dblift-*-driver-sources/*.sha256; fi
             printf '```\n'
           } >> "$GITHUB_STEP_SUMMARY"

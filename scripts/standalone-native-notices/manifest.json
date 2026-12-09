@@ -8,7 +8,9 @@
   "linux-x86_64": {
     "wheels": [
       "psycopg-binary==3.3.9 --hash=sha256:0953c1b94c73f97efce5b8fb1dad85cf5e4085b94902e439e27e6805ebc8be99",
-      "pymssql==2.4.6 --hash=sha256:3369b93e35d99cbdb428dd6a237b407abe825c889a7d983494e778c906d474b8"
+      "pymssql==2.4.6 --hash=sha256:3369b93e35d99cbdb428dd6a237b407abe825c889a7d983494e778c906d474b8",
+      "cffi==2.1.1 --hash=sha256:34e261f78cb6ceaaa36f42f2613f4380d94d9c759a9c73c769ee6e0247364632",
+      "PyYAML==6.0.4 --hash=sha256:622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee"
     ],
     "notices": [
       "krb5-1.22.2-NOTICE",
@@ -25,7 +27,9 @@
       "AlmaLinux-libcom_err-1.45.6-7.el8_10-NOTICE",
       "AlmaLinux-libselinux-2.9-11.el8_10-LICENSE",
       "AlmaLinux-pcre2-10.32-3.el8_6-COPYING",
-      "AlmaLinux-pcre2-10.32-3.el8_6-LICENCE"
+      "AlmaLinux-pcre2-10.32-3.el8_6-LICENCE",
+      "libffi-3.4.6-LICENSE",
+      "libyaml-0.2.6-License"
     ]
   },
   "macos-arm64": {
