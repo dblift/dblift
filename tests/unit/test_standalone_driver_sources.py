@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import subprocess
 import tarfile
 from pathlib import Path
 from zipfile import ZipFile
@@ -114,3 +115,29 @@ def test_source_archive_carries_the_linux_freetds_relink_recipe(source_build):
     with tarfile.open(builder.build(wheel.parent, output)) as archive:
         assert recipe.name in archive.getnames(), "source archive lacks the Linux relink recipe"
         assert archive.extractfile(recipe.name).read() == recipe.read_bytes()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="shell recipe and symlink require POSIX")
+def test_relink_recipe_rejects_dangling_output_symlink(tmp_path):
+    output = tmp_path / "replacement"
+    output.symlink_to(tmp_path / "missing")
+    script = (
+        Path(__file__).resolve().parents[2]
+        / "scripts/standalone-native-notices/relink-freetds-linux.sh"
+    )
+    result = subprocess.run(["sh", script, tmp_path, output], text=True, capture_output=True)
+    assert result.returncode != 0
+    assert "Output already exists" in result.stderr
+    assert output.is_symlink() and not output.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="shell recipe requires POSIX")
+def test_relink_recipe_rejects_missing_output_parent_before_building(tmp_path):
+    output = tmp_path / "missing" / "another" / "replacement"
+    script = (
+        Path(__file__).resolve().parents[2]
+        / "scripts/standalone-native-notices/relink-freetds-linux.sh"
+    )
+    result = subprocess.run(["sh", script, tmp_path, output], text=True, capture_output=True)
+    assert result.returncode != 0
+    assert "Missing output directory parent" in result.stderr

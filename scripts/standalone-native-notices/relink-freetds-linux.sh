@@ -6,12 +6,18 @@ if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
     echo "Usage: sh $0 SOURCE_DIRECTORY NEW_OUTPUT_DIRECTORY [FREETDS_PATCH]" >&2
     exit 2
 fi
-sources=$(realpath "$1")
-output=$(realpath -m "$2")
-if [ -e "$output" ] || [ -L "$output" ]; then
-    echo "Output already exists: $output" >&2
+if [ -e "$2" ] || [ -L "$2" ]; then
+    echo "Output already exists: $2" >&2
     exit 1
 fi
+sources=$(realpath "$1")
+output_parent=$(dirname -- "$2")
+if [ ! -d "$output_parent" ]; then
+    echo "Missing output directory parent: $output_parent" >&2
+    exit 1
+fi
+output_parent=$(realpath -- "$output_parent")
+output="$output_parent/$(basename -- "$2")"
 python -c 'import platform, sys
 if (platform.system(), platform.machine(), sys.implementation.name, sys.version_info[:2]) != ("Linux", "x86_64", "cpython", (3, 11)):
     sys.exit("Requires Linux x86-64 and CPython 3.11")'
@@ -43,11 +49,13 @@ SETUPTOOLS_SCM_PRETEND_VERSION=2.4.6 LINK_FREETDS_STATICALLY=NO \
     PYMSSQL_FREETDS_INCLUDEDIR="$work/prefix/include" PYMSSQL_FREETDS_LIBDIR="$work/prefix/lib" \
     python -m pip wheel --no-deps --wheel-dir="$work/wheels" .
 python -m zipfile -e "$work"/wheels/*.whl "$work/unpacked"
-readelf -d "$work"/unpacked/pymssql/_mssql.*.so | grep 'NEEDED.*libsybdb.so.5'
+extension=$(python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')
+modules="$work/unpacked/pymssql"
+readelf -d "$modules/_mssql$extension" | grep 'NEEDED.*libsybdb.so.5'
 
-staged=$(mktemp -d "$(dirname "$output")/.relink-XXXXXX")
+staged=$(mktemp -d "$output_parent/.relink-XXXXXX")
 mkdir "$staged/pymssql"
-cp "$work"/unpacked/pymssql/*.so "$staged/pymssql/"
+cp "$modules/_mssql$extension" "$modules/_pymssql$extension" "$staged/pymssql/"
 cp -L "$work/prefix/lib/libsybdb.so.5" "$staged/libsybdb.so.5"
 mv -Tn "$staged" "$output"
 test ! -e "$staged"
