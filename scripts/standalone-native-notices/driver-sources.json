@@ -54,12 +54,33 @@
     "PyYAML==6.0.4 --hash=sha256:622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee": [
       "pyyaml-6.0.4.tar.gz",
       "libyaml-0.2.6-fc96aa6.tar.gz"
+    ],
+    "cryptography==50.0.2 --hash=sha256:9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079": [
+      "cryptography-50.0.2.tar.gz"
+    ],
+    "cryptography==50.0.2 --hash=sha256:fa8f5efb344d6908a1ce62f4a24e2e5780f825d6f53f5f50ec5ffacac72936cb": [
+      "cryptography-50.0.2.tar.gz"
+    ],
+    "PyYAML==6.0.4 --hash=sha256:730788375056c43d3ac15bd894c9cd2fb7a931a38b302f408620c64b3ef176ed": [
+      "pyyaml-6.0.4.tar.gz",
+      "libyaml-0.2.6-fc96aa6.tar.gz"
+    ],
+    "cryptography==50.0.2 --hash=sha256:7afa5a6602a9f29af1f3a2965f831bae7c9d5d597b7cbb716d41ab3b7d89879c": [
+      "cryptography-50.0.2.tar.gz"
+    ],
+    "PyYAML==6.0.4 --hash=sha256:0db75f402e99c25239003a499c214a61947b4ef5312af34711d4c63e5c179318": [
+      "pyyaml-6.0.4.tar.gz",
+      "libyaml-0.2.6-fc96aa6.tar.gz"
     ]
   },
   "files": {
     "cffi-2.1.1.tar.gz": {
       "url": "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz",
       "sha256": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be"
+    },
+    "cryptography-50.0.2.tar.gz": {
+      "url": "https://files.pythonhosted.org/packages/9d/af/182eb91b0df3fe75c4d9f26fe70684569566745f6ba7e5c9c73a862c5252/cryptography-50.0.2.tar.gz",
+      "sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5"
     },
     "cyrus-sasl-2.1.26-24.el7_9.src.rpm": {
       "sha256": "c49472bd08c6060f53a9dace005b81cf466836790d2dcb407a536820f6319e77",
