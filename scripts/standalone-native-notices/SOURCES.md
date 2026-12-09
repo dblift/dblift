@@ -123,3 +123,30 @@ With an unused loopback port the connection check exits nonzero. The loader
 line identifies the replacement library. This probe exercises the frozen CLI's
 driver loading and connection attempt. A live SQL Server migration, builds on
 other platforms, and reproduction of the original static wheel are separate checks.
+
+### Rebuild pymssql with FreeTDS on Windows x64
+
+Open the Visual Studio x64 Native Tools Command Prompt with CPython 3.11 x64,
+CMake, Git, gperf and native Windows Perl available on PATH. The recipe builds
+static OpenSSL 4.0.3 from the verified source archive in the companion and
+uses it for both FreeTDS and pymssql. MSVC NMake is sufficient. The optional
+jom tool parallelizes the OpenSSL library build.
+
+From the extracted driver source companion, run the following against a new
+output directory. Add the path of a FreeTDS patch as the final argument to
+rebuild with local changes. The recipe verifies the original source archives,
+applies the optional patch to a private copy and uses the upstream pymssql
+build to link FreeTDS into the Windows SQL Server extensions. Pip needs network
+access for the Python build dependencies.
+
+```bat
+python relink-freetds-windows.py sources replacement
+```
+
+Extract the matching Windows CLI ZIP into a fresh directory named `cli-copy`.
+Copy both extension files into that copy before running the CLI.
+
+```bat
+copy /Y replacement\pymssql\*.pyd cli-copy\_internal\pymssql\
+cli-copy\dblift.exe --version
+```

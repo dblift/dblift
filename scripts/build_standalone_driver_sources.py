@@ -81,7 +81,7 @@ def build(wheel_dir, output_dir):
         (bundle / "manifest.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
         )
-        for name in ("SOURCES.md", "relink-freetds-linux.sh"):
+        for name in ("SOURCES.md", "relink-freetds-linux.sh", "relink-freetds-windows.py"):
             (bundle / name).write_bytes((NOTICES / name).read_bytes())
         (bundle / "SHA256SUMS").write_text("".join(checksums), encoding="utf-8")
 

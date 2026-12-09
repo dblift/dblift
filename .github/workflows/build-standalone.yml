@@ -18,6 +18,7 @@ on:
       - 'scripts/standalone-*.requirements.txt'
       - 'scripts/standalone-native-notices/**'
       - tests/smoke/smoke_standalone.py
+      - tests/smoke/smoke_windows_relink.py
       - tests/smoke/standalone-linux.sh
 
 permissions:
@@ -98,6 +99,19 @@ jobs:
           TARGET: ${{ matrix.target }}
         shell: bash
         run: python tests/smoke/smoke_standalone.py --archive-dir standalone-dist --target "$TARGET" --wheel-dir release-wheel
+
+      - name: Set up the x64 Visual C++ build environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: amd64
+
+      - name: Rebuild the Windows SQL Server driver and exercise the frozen CLI
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          choco install gperf --version=3.1 --yes || exit /b 1
+          python -X utf8 tests/smoke/smoke_windows_relink.py --archive-dir standalone-dist
 
       - name: Smoke test Linux without Python installed
         if: runner.os == 'Linux'
