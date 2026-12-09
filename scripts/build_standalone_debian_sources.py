@@ -1,6 +1,7 @@
 """Build the matching Debian source packages for a tested Linux CLI archive and .deb."""
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -19,9 +20,9 @@ IDENTITY = "build-identity.json"
 NATIVE_INVENTORY = "licenses/native-library-sha256.txt"
 
 
-def read_inventory(stream, prefix=""):
+def read_inventory(stream, runtime_hashes, prefix=""):
     inventory = {}
-    required = {IDENTITY, PACKAGES, NATIVE_INVENTORY}
+    required = {IDENTITY, PACKAGES, NATIVE_INVENTORY} | runtime_hashes.keys()
     with tarfile.open(fileobj=stream, mode="r|*") as tar:
         for member in tar:
             path = member.name.removeprefix("./")
@@ -29,16 +30,29 @@ def read_inventory(stream, prefix=""):
                 continue
             if not member.isfile() or name in inventory:
                 raise ValueError(f"Invalid or duplicate runtime inventory file: {path}")
-            inventory[name] = tar.extractfile(member).read()
+            content = tar.extractfile(member)
+            if name in runtime_hashes:
+                digest = hashlib.file_digest(content, "sha256").hexdigest()
+                if digest != runtime_hashes[name]:
+                    raise ValueError(f"Bundled runtime differs from pinned Debian binary: {path}")
+                inventory[name] = digest
+            else:
+                inventory[name] = content.read()
     if inventory.keys() != required:
         raise ValueError("Incomplete Linux runtime inventory")
     return inventory
 
 
 def linux_inputs(artifact_dir, packages):
+    runtime_hashes = {}
+    for name, entry in packages.items():
+        pins = entry.get("runtime_sha256", {})
+        if not pins or runtime_hashes.keys() & pins.keys():
+            raise ValueError(f"Missing or repeated Debian runtime pins for {name}")
+        runtime_hashes.update(pins)
     (archive,) = artifact_dir.glob("dblift-*-linux-x86_64.tar.gz")
     with archive.open("rb") as stream:
-        inventory = read_inventory(stream)
+        inventory = read_inventory(stream, runtime_hashes)
     identity = json.loads(inventory[IDENTITY])
     version = identity["version"]
     deb_version = debian_package_version(identity)
@@ -57,7 +71,7 @@ def linux_inputs(artifact_dir, packages):
     with tempfile.TemporaryFile() as stream:
         subprocess.run(["ar", "p", deb, data_member], check=True, stdout=stream)
         stream.seek(0)
-        if read_inventory(stream, "usr/lib/dblift/") != inventory:
+        if read_inventory(stream, runtime_hashes, "usr/lib/dblift/") != inventory:
             raise ValueError("Debian package and Linux archive runtime inventories differ")
     expected = sorted(f"{name}:amd64 {entry['version']}" for name, entry in packages.items())
     if (

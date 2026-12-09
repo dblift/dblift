@@ -80,7 +80,9 @@ For the Linux x86-64 tarball and Debian package, CI also builds
 `dblift-<version>-debian-sources.tar.gz`. Its manifest lists both artifact
 digests and maps the eight bundled Debian library packages to their Debian
 source package names and versions. The builder checks the binary versions
-recorded in both artifacts, verifies each source descriptor against the
+recorded in both artifacts and hashes the nine runtime libraries in each payload
+against copies owned by those packages in the pinned Debian build image. It
+verifies each source descriptor against the
 SHA-256 pinned in `debian-sources.json`, and checks the size and SHA-256 of
 every source file listed in that descriptor. Source downloads use the dated
 Debian snapshot in the pin.

@@ -20,7 +20,20 @@ def test_checked_source_descriptors_cover_bundled_debian_packages(monkeypatch):
     assert manifest.is_file(), "bundled Debian runtimes lack checked source package descriptors"
     packages = json.loads(manifest.read_text(encoding="utf-8"))
     assert set(packages) == set(DEBIAN_LIBRARIES)
-    for entry in packages.values():
+    sonames = {
+        "libbz2-1.0": ["libbz2.so.1.0"],
+        "libffi8": ["libffi.so.8"],
+        "libgcc-s1": ["libgcc_s.so.1"],
+        "liblzma5": ["liblzma.so.5"],
+        "libsqlite3-0": ["libsqlite3.so.0"],
+        "libssl3": ["libssl.so.3", "libcrypto.so.3"],
+        "libuuid1": ["libuuid.so.1"],
+        "zlib1g": ["libz.so.1"],
+    }
+    for binary, entry in packages.items():
+        pins = entry["runtime_sha256"]
+        assert set(pins) == {f"_internal/{name}" for name in sonames[binary]}
+        assert all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in pins.values())
         assert re.fullmatch(r"[0-9a-f]{64}", entry["dsc_sha256"])
         assert entry["source"] and entry["source_version"] and entry["version"]
 
@@ -42,7 +55,13 @@ def source_inputs(tmp_path, monkeypatch):
     (tree / "licenses/Debian/packages.txt").write_text("libfoo1:amd64 1.0-2+b1\n")
     identity = {"version": "1.2.3rc1", "target": "linux-x86_64"}
     (tree / "build-identity.json").write_text(json.dumps(identity))
-    (tree / "licenses/native-library-sha256.txt").write_text("native checksums\n")
+    (tree / "_internal").mkdir()
+    library = tree / "_internal/libfoo.so.1"
+    library.write_bytes(b"frozen runtime")
+    runtime_hash = hashlib.sha256(library.read_bytes()).hexdigest()
+    (tree / "licenses/native-library-sha256.txt").write_text(
+        f"{runtime_hash}  _internal/libfoo.so.1\n"
+    )
     archive = artifacts / "dblift-1.2.3rc1-linux-x86_64.tar.gz"
     make_archive(tree, archive)
     record_checksum(archive)
@@ -65,6 +84,7 @@ def source_inputs(tmp_path, monkeypatch):
     lock = {
         "libfoo1": {
             "source": "foo",
+            "runtime_sha256": {"_internal/libfoo.so.1": runtime_hash},
             "source_version": "1.0-2",
             "version": "1.0-2+b1",
             "dsc_url": f"https://example.org/pool/{dsc_name}",
@@ -149,5 +169,33 @@ def test_debian_source_kit_requires_a_nonempty_safe_source_list(source_inputs, f
     lock["libfoo1"]["dsc_sha256"] = hashlib.sha256(files[name]).hexdigest()
     builder.MANIFEST.write_text(json.dumps(lock))
     with pytest.raises(ValueError):
+        builder.build(artifacts, output)
+    assert not list(output.glob("*"))
+
+
+def test_debian_source_kit_rejects_runtime_from_another_binary_build(source_inputs):
+    builder, artifacts, output, _, lock = source_inputs
+    # Both archives carry the same self-consistent inventory and package versions.
+    lock["libfoo1"]["runtime_sha256"]["_internal/libfoo.so.1"] = hashlib.sha256(
+        b"runtime from the pinned Debian binary"
+    ).hexdigest()
+    builder.MANIFEST.write_text(json.dumps(lock))
+    with pytest.raises(ValueError, match="runtime"):
+        builder.build(artifacts, output)
+    assert not list(output.glob("*"))
+
+
+def test_debian_source_kit_checks_library_bytes_even_if_inventory_still_matches(
+    source_inputs, tmp_path
+):
+    builder, artifacts, output, _, _ = source_inputs
+    from build_standalone import make_archive, record_checksum
+
+    library = tmp_path / "tree/_internal/libfoo.so.1"
+    library.write_bytes(b"different library, unchanged inventory")
+    (archive,) = artifacts.glob("*.tar.gz")
+    make_archive(tmp_path / "tree", archive)
+    record_checksum(archive)
+    with pytest.raises(ValueError, match="runtime differs"):
         builder.build(artifacts, output)
     assert not list(output.glob("*"))
