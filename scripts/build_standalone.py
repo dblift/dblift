@@ -338,14 +338,18 @@ def record_checksum(artifact):
     print(checksum)
 
 
-def build_debian_package(bundle, output_dir):
-    identity = json.loads((bundle / "build-identity.json").read_text(encoding="utf-8"))
+def debian_package_version(identity):
     version = identity["version"]
     match = re.fullmatch(r"(\d+\.\d+\.\d+)((?:a|b|rc)\d+)?", version)
     if identity["target"] != "linux-x86_64" or not match:
         raise ValueError(f"Unsupported Debian package identity: {identity}")
     release, prerelease = match.groups()
-    deb_version = release + (f"~{prerelease}" if prerelease else "") + "-1"
+    return release + (f"~{prerelease}" if prerelease else "") + "-1"
+
+
+def build_debian_package(bundle, output_dir):
+    identity = json.loads((bundle / "build-identity.json").read_text(encoding="utf-8"))
+    deb_version = debian_package_version(identity)
     package = output_dir / f"dblift_{deb_version}_amd64.deb"
     with tempfile.TemporaryDirectory(dir=output_dir) as folder:
         workspace = Path(folder)

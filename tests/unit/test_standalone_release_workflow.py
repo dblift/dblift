@@ -67,6 +67,19 @@ def test_standalone_runner_matrix_builds_and_smokes_native_archives():
     assert not any(step.get("uses", "").startswith("actions/upload-artifact@") for step in steps)
 
 
+def test_linux_qualifies_the_debian_runtime_source_companion():
+    workflow = yaml.safe_load((WORKFLOWS / "build-standalone.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["build"]["steps"]
+    assert any(
+        step.get("if") == "runner.os == 'Linux'"
+        and "build_standalone_debian_sources.py" in step.get("run", "")
+        and "standalone-dist" in step["run"]
+        for step in steps
+    ), "Linux CI must build matching Debian runtime sources from the tested artifacts"
+    summary = next(step["run"] for step in steps if "GITHUB_STEP_SUMMARY" in step.get("run", ""))
+    assert "debian-sources" in summary
+
+
 def test_linux_rehearsal_installs_the_debian_package_without_network():
     workflow = yaml.safe_load((WORKFLOWS / "build-standalone.yml").read_text(encoding="utf-8"))
     linux_steps = [
