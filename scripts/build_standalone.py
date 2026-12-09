@@ -27,6 +27,7 @@ MACOS_OPENSSL_DYLIBS = ("libssl.3.dylib", "libcrypto.3.dylib")
 DEBIAN_LIBRARIES = (
     "libbz2-1.0",
     "libffi8",
+    "libgcc-s1",
     "liblzma5",
     "libsqlite3-0",
     "libssl3",
@@ -295,6 +296,8 @@ def write_notices(python, bundle, target):
             shutil.copyfile(
                 Path("/usr/share/doc") / package / "copyright", debian / f"{package}.txt"
             )
+        # libgcc-s1 includes the GCC runtime exception and refers to Debian's GPLv3 text.
+        shutil.copyfile(Path("/usr/share/common-licenses/GPL-3"), debian / "GPL-3")
         packages = subprocess.check_output(
             ["dpkg-query", "-W", "-f=${binary:Package} ${Version}\n", *DEBIAN_LIBRARIES],
             text=True,

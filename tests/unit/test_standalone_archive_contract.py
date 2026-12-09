@@ -335,3 +335,48 @@ def test_almalinux_pymssql_notices_are_only_bundled_on_linux(target):
 
     names = set(native_notice_files(target))
     assert ("AlmaLinux-pcre2-10.32-3.el8_6-LICENCE" in names) == (target == "linux-x86_64")
+
+
+def test_linux_bundle_includes_the_debian_notice_for_its_gcc_runtime(tmp_path, monkeypatch):
+    from build_standalone import write_notices
+
+    bundle = tmp_path / "bundle"
+    internal = bundle / "_internal"
+    internal.mkdir(parents=True)
+    (internal / "libgcc_s.so.1").write_bytes(b"runtime library")
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: None)
+
+    def package_versions(command, *, text):
+        assert "libgcc-s1" in command
+        return "libgcc-s1:amd64 12.2.0-14+deb12u1\n"
+
+    monkeypatch.setattr(subprocess, "check_output", package_versions)
+    copied = []
+    monkeypatch.setattr("shutil.copyfile", lambda source, dest: copied.append((source, dest)))
+
+    write_notices(sys.executable, bundle, "linux-x86_64")
+
+    debian = bundle / "licenses/Debian"
+    assert (Path("/usr/share/doc/libgcc-s1/copyright"), debian / "libgcc-s1.txt") in copied
+    assert (Path("/usr/share/common-licenses/GPL-3"), debian / "GPL-3") in copied
+    assert (debian / "packages.txt").read_text() == "libgcc-s1:amd64 12.2.0-14+deb12u1\n"
+
+
+def test_linux_native_notices_include_the_licenses_of_statically_linked_libffi_and_libyaml():
+    import hashlib
+
+    from build_standalone import native_notice_files
+
+    notices = native_notice_files("linux-x86_64")
+    for name, digest in (
+        (
+            "libffi-3.4.6-LICENSE",
+            "67894089811f93fca47a76f85e017da6f8582d4ba0905963c6e0f1ad6df7a195",
+        ),
+        (
+            "libyaml-0.2.6-License",
+            "c40112449f254b9753045925248313e9270efa36d226b22d82d4cc6c43c57f29",
+        ),
+    ):
+        assert name in notices, f"static dependency notice missing: {name}"
+        assert hashlib.sha256(notices[name]).hexdigest() == digest
