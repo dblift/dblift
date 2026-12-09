@@ -11,6 +11,7 @@ from build_standalone import SCRIPT_DIR, TARGETS, sha256
 from standalone_sources import download
 
 NOTICES = SCRIPT_DIR / "standalone-native-notices"
+NOTICE_PREFIXES = ("LICENSE", "COPYING", "NOTICE", "COPYRIGHT", "ACKNOWLEDGEMENT", "ACKNOWLEDGMENT")
 
 
 def pinned_components(wheel):
@@ -55,9 +56,7 @@ def generate(wheel):
                     member
                     for member in archive
                     if member.isfile()
-                    and Path(member.name)
-                    .name.upper()
-                    .startswith(("LICENSE", "COPYING", "NOTICE", "COPYRIGHT"))
+                    and Path(member.name).name.upper().startswith(NOTICE_PREFIXES)
                 ]
                 if not members:
                     raise ValueError(f"No notice files in {crate}")

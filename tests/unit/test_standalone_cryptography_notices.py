@@ -17,7 +17,11 @@ def notice_inputs(tmp_path, monkeypatch):
 
     crate = tmp_path / "example-2.crate"
     with tarfile.open(crate, "w:gz") as tar:
-        for name in ["example-2/LICENSE-UNICODE", "example-2/subdir/NOTICE"]:
+        for name in [
+            "example-2/LICENSE-UNICODE",
+            "example-2/subdir/NOTICE",
+            "example-2/ACKNOWLEDGEMENTS",
+        ]:
             content = b"Upstream notice text\n"
             entry = tarfile.TarInfo(name)
             entry.size = len(content)
@@ -58,6 +62,7 @@ def test_notices_bind_each_required_upstream_file_to_its_text(notice_inputs):
     generator, wheel, _ = notice_inputs
     content = generator.generate(wheel)
     assert b"example-2/LICENSE-UNICODE" in content and b"example-2/subdir/NOTICE" in content
+    assert b"example-2/ACKNOWLEDGEMENTS" in content
     assert content.count(b"Upstream notice text\n") == 1
     assert b"build-helper" not in content and b"cryptography-crypto" not in content
 

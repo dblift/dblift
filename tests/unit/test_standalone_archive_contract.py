@@ -384,13 +384,16 @@ def test_linux_native_notices_include_the_licenses_of_statically_linked_libffi_a
 
 @pytest.mark.parametrize("target", ["linux-x86_64", "macos-arm64", "windows-x86_64"])
 def test_frozen_cryptography_carries_its_rust_dependency_notices(target):
+    import hashlib
+
     from build_standalone import native_notice_files
 
     notices = native_notice_files(target)
     name = "cryptography-rust-NOTICES.txt"
     assert name in notices, "the standalone archive lacks cryptography's Rust dependency notices"
-    for component in [b"asn1", b"openssl-sys", b"base64", b"unicode-ident"]:
-        assert component in notices[name]
+    assert hashlib.sha256(notices[name]).hexdigest() == (
+        "b3e85cd5d770582c116104ff5b04fac5919cfe033eec72a9b0b2a0637663f05d"
+    )
 
 
 @pytest.mark.parametrize("target", ["macos-arm64", "windows-x86_64"])

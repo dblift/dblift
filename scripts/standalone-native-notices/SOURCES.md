@@ -32,8 +32,8 @@ builds the library statically. The archive includes the [libyaml notice](https:/
 
 The three pinned cryptography 50.0.2 wheels have the same 25 required external
 Rust crates in their CycloneDX SBOMs. `cryptography-rust-NOTICES.txt` lists
-each crate archive's SHA-256 and the paths and text of its license and notice
-files. Identical texts are listed once with all their paths. The seven in-tree
+each crate archive's SHA-256 and the paths and text of its licenses, notices and
+acknowledgments. Identical texts are listed once with all their paths. The seven in-tree
 cryptography crates are part of the cryptography source distribution included
 in the source companion.
 
