@@ -81,7 +81,8 @@ def build(wheel_dir, output_dir):
         (bundle / "manifest.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
         )
-        (bundle / "SOURCES.md").write_bytes((NOTICES / "SOURCES.md").read_bytes())
+        for name in ("SOURCES.md", "relink-freetds-linux.sh"):
+            (bundle / name).write_bytes((NOTICES / name).read_bytes())
         (bundle / "SHA256SUMS").write_text("".join(checksums), encoding="utf-8")
 
         # Publish the archive and checksum as one directory after verification.

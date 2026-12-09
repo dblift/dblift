@@ -30,6 +30,7 @@ def source_build(tmp_path, monkeypatch):
     }
     (tmp_path / "driver-sources.json").write_text(json.dumps(inputs), encoding="utf-8")
     (tmp_path / "SOURCES.md").write_text("Provenance", encoding="utf-8")
+    (tmp_path / "relink-freetds-linux.sh").write_bytes(b"#!/bin/sh\necho relinking\n")
     monkeypatch.setattr(builder, "NOTICES", tmp_path)
     monkeypatch.setattr(builder, "TARGETS", ["linux-x86_64"])
     monkeypatch.setattr(
@@ -105,3 +106,11 @@ def test_source_archive_retry_rejects_stale_checksum_file(source_build):
     with pytest.raises(ValueError, match="Different driver source archive"):
         builder.build(wheel.parent, output)
     assert stale.read_bytes() == b"stale"
+
+
+def test_source_archive_carries_the_linux_freetds_relink_recipe(source_build):
+    builder, wheel, output = source_build
+    recipe = builder.NOTICES / "relink-freetds-linux.sh"
+    with tarfile.open(builder.build(wheel.parent, output)) as archive:
+        assert recipe.name in archive.getnames(), "source archive lacks the Linux relink recipe"
+        assert archive.extractfile(recipe.name).read() == recipe.read_bytes()

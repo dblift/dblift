@@ -71,7 +71,8 @@ RPMs. The krb5-libs `LICENSE` and `NOTICE` shipped by that RPM are byte-identica
 These references record provenance for the identified components. Before public
 redistribution, complete the audit of the other bundled native components and
 provide the corresponding sources and relinking materials where applicable,
-including for the statically linked FreeTDS extensions.
+including for the statically linked FreeTDS extensions on each target. The
+Linux companion provides a source rebuild and shared-library replacement below.
 
 ## Driver source archive
 
@@ -83,5 +84,42 @@ universal wheel from PyPI. In a PR or manual rehearsal each runner builds its
 own wheel, so the companion records the Linux runner's DBLift wheel digest.
 The Psycopg and pymssql checkouts include their wheel build recipes. In the
 extracted directory, run `sha256sum --check SHA256SUMS` to verify the files.
-The remaining runtime audit and FreeTDS relinking work described above also
-apply to builds accompanied by this archive.
+
+
+### Rebuild pymssql with shared FreeTDS on Linux
+
+Extract the companion in your current directory. Use the following command on a
+Docker host to build two CPython 3.11 extension modules and `libsybdb.so.5` in
+a new `relink-output/replacement` directory. The builder uses the verified
+FreeTDS and pymssql sources from the companion. It needs network access for
+pymssql's Python build dependencies.
+
+```sh
+mkdir -p relink-output
+docker run --rm --platform linux/amd64 \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD:/kit:ro" -v "$PWD/relink-output:/out" \
+  python:3.11-bookworm@sha256:44a0a52367a650db49c0a09d2ecf3abf3940061538a3ec6ae456ba251bd3b149 \
+  sh /kit/relink-freetds-linux.sh /kit/sources /out/replacement
+```
+
+The script accepts an optional third argument naming a FreeTDS patch to apply
+with `patch -p1` after checking both input archives. Keep the patch in the
+mounted directory and pass its path under `/kit`.
+
+On Debian 12 x86-64, extract the matching Linux CLI archive into a fresh
+directory named `cli-copy`. Install the rebuilt files in that copy:
+
+```sh
+cp relink-output/replacement/pymssql/*.so cli-copy/_internal/pymssql/
+cp relink-output/replacement/libsybdb.so.5 cli-copy/_internal/
+DBLIFT_DB_URL='mssql+pymssql://standalone:standalone@127.0.0.1:1433/standalone' \
+  DBLIFT_DB_CONNECTION_TIMEOUT=3 LD_DEBUG=libs \
+  ./cli-copy/dblift --log-level debug db check-connection >relink-probe.log 2>&1
+grep 'calling init: .*_internal/libsybdb.so.5' relink-probe.log
+```
+
+With an unused loopback port the connection check exits nonzero. The loader
+line identifies the replacement library. This probe exercises the frozen CLI's
+driver loading and connection attempt. A live SQL Server migration, builds on
+other platforms, and reproduction of the original static wheel are separate checks.
