@@ -104,3 +104,14 @@ def test_linux_rehearses_the_driver_source_archive_before_recording_checksums():
         and "standalone-dist" in step["run"]
         for step in steps[:index]
     ), "native qualification must build the matching driver sources alongside its binaries"
+
+
+def test_windows_rehearsal_exercises_the_relinked_cli_after_the_archive_smoke():
+    workflow = yaml.safe_load((WORKFLOWS / "build-standalone.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["build"]["steps"]
+    smoke = next(i for i, step in enumerate(steps) if "smoke_standalone.py" in step.get("run", ""))
+    assert any(
+        step.get("if") == "runner.os == 'Windows'"
+        and "smoke_windows_relink.py" in step.get("run", "")
+        for step in steps[smoke + 1 :]
+    ), "Windows qualification must exercise the rebuilt driver inside the frozen CLI"

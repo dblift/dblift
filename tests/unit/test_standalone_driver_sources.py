@@ -32,6 +32,7 @@ def source_build(tmp_path, monkeypatch):
     (tmp_path / "driver-sources.json").write_text(json.dumps(inputs), encoding="utf-8")
     (tmp_path / "SOURCES.md").write_text("Provenance", encoding="utf-8")
     (tmp_path / "relink-freetds-linux.sh").write_bytes(b"#!/bin/sh\necho relinking\n")
+    (tmp_path / "relink-freetds-windows.py").write_bytes(b"# Windows rebuild recipe\n")
     monkeypatch.setattr(builder, "NOTICES", tmp_path)
     monkeypatch.setattr(builder, "TARGETS", ["linux-x86_64"])
     monkeypatch.setattr(
@@ -141,3 +142,28 @@ def test_relink_recipe_rejects_missing_output_parent_before_building(tmp_path):
     result = subprocess.run(["sh", script, tmp_path, output], text=True, capture_output=True)
     assert result.returncode != 0
     assert "Missing output directory parent" in result.stderr
+
+
+def test_source_archive_carries_the_windows_freetds_relink_recipe(source_build):
+    builder, wheel, output = source_build
+    recipe = builder.NOTICES / "relink-freetds-windows.py"
+    recipe.write_bytes(b"# Windows CPython 3.11 x64 relink recipe\n")
+    with tarfile.open(builder.build(wheel.parent, output)) as archive:
+        assert recipe.name in archive.getnames(), "source archive lacks the Windows relink recipe"
+        assert archive.extractfile(recipe.name).read() == recipe.read_bytes()
+
+
+def test_windows_relink_rejects_bad_source_before_building(tmp_path):
+    import runpy
+
+    code = runpy.run_path(
+        str(
+            Path(__file__).resolve().parents[2]
+            / "scripts/standalone-native-notices/relink-freetds-windows.py"
+        )
+    )
+    cached = tmp_path / "cache"
+    cached.mkdir()
+    (tmp_path / "freetds-1.5.19.tar.gz").write_bytes(b"corrupt download")
+    with pytest.raises(ValueError, match="SHA-256 mismatch: freetds-1.5.19.tar.gz"):
+        code["stage_sources"](tmp_path, cached)
