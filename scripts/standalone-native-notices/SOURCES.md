@@ -22,6 +22,14 @@ renames the linked symbol to `cffistatic_ffi_call`, which is present in the
 bundled extension. The accompanying [libffi notice](https://github.com/libffi/libffi/blob/3d0ce1e6fcf19f853894862abcbac0ae78a7be60/LICENSE)
 is distinct from the Debian libffi8 notice for the shared runtime library.
 
+The Windows x64 cffi 2.1.1 wheel compiles the vendored `libffi_x86_x64`
+sources and links `win64.obj`, assembled from `win64.asm`. The driver source
+archive includes both files in the cffi source distribution.
+`cffi-windows-libffi-NOTICE` contains the directory license and the copyright
+and permission notices in the compiled C sources and their headers. See
+the [Windows build configuration](https://github.com/python-cffi/cffi/blob/fd33e7700f0ebafe6f30bd5053f13327221b77a2/setup.py#L132-L151)
+and the [vendored license](https://github.com/python-cffi/cffi/blob/fd33e7700f0ebafe6f30bd5053f13327221b77a2/src/c/libffi_x86_x64/LICENSE).
+
 The Linux, Windows and macOS CPython 3.11 PyYAML 6.0.4 extensions embed
 libyaml 0.2.6. On macOS the extension exports libyaml’s version functions and
 links only to libSystem. The Windows extension contains the 0.2.6 version
