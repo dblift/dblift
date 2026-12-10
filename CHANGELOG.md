@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The release process packages the standalone CLI for Linux x86-64 and Windows x64.
+  GitHub Releases carry the Linux archive, Debian package, Windows ZIP, matching
+  source archives and SHA-256 checksums. Users can install the CLI without Python
+  or PyPI.
+
 ### Changed
 
 ### Fixed

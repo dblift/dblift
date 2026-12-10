@@ -36,7 +36,9 @@ def _write_tree(root: Path, version: str) -> None:
     (package / "__init__.py").write_text(f'__version__ = "{version}"\n')
 
 
-@pytest.mark.parametrize("version", ["5.0.0a1", "5.0.0b2", "5.0.0rc1", "4.12.0", "10.0.0a12"])
+@pytest.mark.parametrize(
+    "version", ["0.0.0", "1.0.0rc0", "5.0.0a1", "5.0.0b2", "5.0.0rc1", "4.12.0", "10.0.0a12"]
+)
 def test_valid_versions_are_accepted(version):
     assert _load().validate_version(version) is True
 

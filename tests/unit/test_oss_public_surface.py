@@ -176,7 +176,7 @@ def test_release_workflow_builds_and_publishes_single_wheel():
 
     assert "python -m build" in text
     assert "packages/dblift" not in text
-    assert config["permissions"]["id-token"] == "write"
+    assert jobs["publish"]["permissions"]["id-token"] == "write"
     assert jobs["publish"]["needs"] == "test"
     assert jobs["publish"]["environment"] == "pypi"
     assert any(
