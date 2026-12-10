@@ -9,10 +9,13 @@ on:
         description: Existing release tag name to publish (for example v5.2.0)
         required: true
         type: string
+      publish_installers:
+        description: Attach Linux and Windows installers and sources to this published release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   # Gate: never publish to PyPI unless the unit suite passes on the released ref.
@@ -21,24 +24,51 @@ jobs:
     outputs:
       source-sha: ${{ steps.source.outputs.sha }}
       has-standalone: ${{ steps.source.outputs.has-standalone }}
+      asset-tag: ${{ steps.source.outputs.asset-tag }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
-
-      - name: Record the release source
-        id: source
-        run: |
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          # A manually republished older tag may predate the standalone build.
-          if [ -f scripts/build_standalone.py ]; then
-            echo "has-standalone=true" >> "$GITHUB_OUTPUT"
-          fi
+          ref: refs/tags/${{ inputs.release_tag || github.event.release.tag_name }}
+          persist-credentials: false
 
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
+
+      - name: Record the release source
+        id: source
+        env:
+          TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+          PUBLISHED_SHA: ${{ github.event_name == 'release' && github.sha || '' }}
+          WANT_INSTALLERS: ${{ github.event_name == 'release' || inputs.publish_installers }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          version=$(python -I -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          [[ "$TAG" == "v$version" ]] || { echo "Tag $TAG does not match package version $version" >&2; exit 1; }
+          tagged=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          if [[ "$tagged" != "$sha" || ( -n "$PUBLISHED_SHA" && "$PUBLISHED_SHA" != "$sha" ) ]]; then
+            echo "Tag $TAG differs from the release checkout or event commit" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # Older tags may predate either the native builder or the asset publisher.
+          if [[ -f scripts/build_standalone.py ]]; then
+            echo "has-standalone=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$WANT_INSTALLERS" == true ]]; then
+            if [[ -f scripts/standalone_release_assets.py ]]; then
+              python scripts/standalone_release_assets.py check-tag --tag "$TAG"
+              state=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '[.tag_name, .draft, .immutable] | @tsv')
+              [[ "$state" == "$TAG"$'\tfalse\tfalse' ]] || { echo "Installer delivery requires a published, mutable release for $TAG" >&2; exit 1; }
+              echo "asset-tag=$TAG" >> "$GITHUB_OUTPUT"
+            elif [[ -z "$PUBLISHED_SHA" ]]; then
+              echo "The requested tag predates standalone installer publication" >&2
+              exit 1
+            fi
+          fi
 
       - name: Install dependencies
         run: |
@@ -68,7 +98,11 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     environment: pypi
+    permissions:
+      contents: read
+      id-token: write
     outputs:
+      wheel-contents: ${{ steps.wheel.outputs.digest }}
       publish-pytest-dblift: ${{ steps.pytest_dblift_pypi.outputs.publish }}
 
     steps:
@@ -85,6 +119,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip build
           python -m build
+
+      - name: Record the tagged installer wheel contents
+        id: wheel
+        if: needs.test.outputs.asset-tag != ''
+        run: |
+          digest=$(python scripts/standalone_wheel_contents.py dist/*.whl)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Build pytest-dblift distributions
         run: python -m build packages/pytest-dblift
@@ -155,6 +196,43 @@ jobs:
     uses: ./.github/workflows/build-standalone.yml
     with:
       release_sha: ${{ needs.test.outputs.source-sha }}
+      asset_tag: ${{ needs.test.outputs.asset-tag }}
+      wheel_contents: ${{ needs.publish.outputs.wheel-contents }}
+
+  publish-installers:
+    needs: [test, standalone]
+    if: needs.test.outputs.asset-tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: standalone-installers-${{ needs.test.outputs.asset-tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.test.outputs.source-sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: standalone-release-linux-x86_64
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: standalone-release-windows-x86_64
+          path: release-assets
+
+      - name: Attach the verified installer set to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.test.outputs.asset-tag }}
+          RELEASE_SHA: ${{ needs.test.outputs.source-sha }}
+        run: python scripts/standalone_release_assets.py publish --tag "$TAG" --sha "$RELEASE_SHA" --input-dir release-assets
 
   publish-pytest-dblift:
     needs: publish
@@ -164,6 +242,9 @@ jobs:
     # claims (repo + workflow + environment) must be unique per project, or it
     # mints a token scoped to the wrong project.
     environment: pypi-pytest-dblift
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - uses: actions/download-artifact@v4
