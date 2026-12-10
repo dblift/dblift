@@ -230,16 +230,16 @@ additional engines through its driver extras.
 The GitHub workflow builds and tests each native archive on its runner and
 records the filename, version and SHA-256 in the job summary. The release path
 uses the published wheel for that version. A manual rehearsal builds a local
-wheel for the selected Git ref. The workflow does not upload the standalone
-archives to Actions artifacts or Releases. Those are public distribution
-surfaces, and notices and corresponding-source obligations for the exact
-bundled native libraries remain to be reviewed. The archive includes the
-reviewed native notices and upstream source references for the identified
-Psycopg Binary and pymssql components in `licenses/native/`. A wheel update
-requires refreshing this directory's provenance in
-`scripts/standalone-native-notices/`. In particular, the `pymssql` wheels
-statically link FreeTDS. Complete the release's source and relinking materials
-before redistributing these archives.
+wheel for the selected Git ref and keeps its files on the runners. For an
+installer release, the workflow attaches the tested Linux and Windows files,
+source archives and checksums as described in [Verify delivery](#4-verify-delivery).
+
+The CLI archive includes native notices and source references in
+`licenses/native/`. The driver source archive includes the Linux and Windows
+FreeTDS relinking scripts. The Windows job exercises the frozen CLI with the
+rebuilt driver. The Debian source archive provides the corresponding sources
+for the bundled Debian runtime libraries. When changing wheel pins, update
+their provenance in `scripts/standalone-native-notices/`.
 
 The macOS build uses an ad-hoc signature for local execution. Before release,
 qualify Gatekeeper with a downloaded, appropriately signed and notarized

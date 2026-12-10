@@ -405,3 +405,18 @@ def test_pyyaml_ships_the_bundled_libyaml_notice(target):
     name = "libyaml-0.2.6-License"
     assert name in notices, "the frozen PyYAML extension lacks its libyaml notice"
     assert notices[name] == linux[name]
+
+
+def test_windows_cffi_carries_its_vendored_libffi_notice():
+    import hashlib
+
+    from build_standalone import native_notice_files
+
+    notices = native_notice_files("windows-x86_64")
+    notice = notices["cffi-windows-libffi-NOTICE"]
+    license_text, headers = notice.split(b"\nffi.c\n", 1)
+    assert hashlib.sha256(license_text).hexdigest() == (
+        "40a537c7d74baeed3831304e92d1664ababd7ad8a3cf29f11a257c9e47145248"
+    )
+    for contributor in (b"Ranjit Mathew", b"Bo Thorsen", b"Roger Sayle"):
+        assert contributor in headers
