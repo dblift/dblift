@@ -1,0 +1,210 @@
+{
+  "wheels": {
+    "psycopg-binary==3.3.9 --hash=sha256:0953c1b94c73f97efce5b8fb1dad85cf5e4085b94902e439e27e6805ebc8be99": [
+      "cyrus-sasl-2.1.26-24.el7_9.src.rpm",
+      "e2fsprogs-1.42.9-19.el7.src.rpm",
+      "keyutils-1.5.8-3.el7.src.rpm",
+      "krb5-1.22.2.tar.gz",
+      "libxcrypt-4.5.2.tar.gz",
+      "openldap-2.6.16.tgz",
+      "openssl-3.5.9.tar.gz",
+      "postgres-18.6.tar.gz",
+      "psycopg-3.3.9-bced8a8.tar.gz"
+    ],
+    "pymssql==2.4.6 --hash=sha256:3369b93e35d99cbdb428dd6a237b407abe825c889a7d983494e778c906d474b8": [
+      "e2fsprogs-1.45.6-7.el8_10.src.rpm",
+      "freetds-1.5.19.tar.gz",
+      "keyutils-1.5.10-9.el8.src.rpm",
+      "krb5-1.18.2-34.el8_10.src.rpm",
+      "libselinux-2.9-11.el8_10.src.rpm",
+      "openssl-1.1.1k-18.el8_6.src.rpm",
+      "pcre2-10.32-3.el8_6.src.rpm",
+      "pymssql-2.4.6-8c23b48.tar.gz"
+    ],
+    "psycopg-binary==3.3.9 --hash=sha256:4c064e4d9f5c6a59b975c6d7f6e2f03cab164359cfd3a592817db97f8b0f463a": [
+      "krb5-1.22.2.tar.gz",
+      "openldap-2.6.16.tgz",
+      "openssl-3.5.9.tar.gz",
+      "postgres-18.6.tar.gz",
+      "psycopg-3.3.9-bced8a8.tar.gz"
+    ],
+    "pymssql==2.4.5 --hash=sha256:29e9a463fc19a1029a33df49f29e2f736bf97e511de48e690864c4572a9f8979": [
+      "freetds-1.5.19.tar.gz",
+      "openssl-3.6.3.tar.gz",
+      "pymssql-2.4.5-23d3350.tar.gz"
+    ],
+    "psycopg-binary==3.3.9 --hash=sha256:75dc9ebbad779969174e59422c71444c2bd8d0362d5758a7b6f500eff11aa4ac": [
+      "lz4-1.10.0.tar.gz",
+      "openssl-3.6.5.tar.gz",
+      "postgresql-18.4.tar.bz2",
+      "psycopg-3.3.9-bced8a8.tar.gz",
+      "vcpkg-afa249f.tar.gz",
+      "zlib-1.3.2.tar.gz"
+    ],
+    "pymssql==2.4.6 --hash=sha256:76fccef34fced00b5b9bbe5e30bc6735f13add5a490f10228c2da804a62b7455": [
+      "freetds-1.5.19.tar.gz",
+      "openssl-4.0.3.tar.gz",
+      "pymssql-2.4.6-8c23b48.tar.gz",
+      "win-iconv-0.0.8.zip"
+    ],
+    "cffi==2.1.1 --hash=sha256:34e261f78cb6ceaaa36f42f2613f4380d94d9c759a9c73c769ee6e0247364632": [
+      "cffi-2.1.1.tar.gz",
+      "libffi-3.4.6.tar.gz"
+    ],
+    "PyYAML==6.0.4 --hash=sha256:622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee": [
+      "pyyaml-6.0.4.tar.gz",
+      "libyaml-0.2.6-fc96aa6.tar.gz"
+    ],
+    "cryptography==50.0.2 --hash=sha256:9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079": [
+      "cryptography-50.0.2.tar.gz"
+    ],
+    "cryptography==50.0.2 --hash=sha256:fa8f5efb344d6908a1ce62f4a24e2e5780f825d6f53f5f50ec5ffacac72936cb": [
+      "cryptography-50.0.2.tar.gz"
+    ],
+    "PyYAML==6.0.4 --hash=sha256:730788375056c43d3ac15bd894c9cd2fb7a931a38b302f408620c64b3ef176ed": [
+      "pyyaml-6.0.4.tar.gz",
+      "libyaml-0.2.6-fc96aa6.tar.gz"
+    ],
+    "cryptography==50.0.2 --hash=sha256:7afa5a6602a9f29af1f3a2965f831bae7c9d5d597b7cbb716d41ab3b7d89879c": [
+      "cryptography-50.0.2.tar.gz"
+    ],
+    "PyYAML==6.0.4 --hash=sha256:0db75f402e99c25239003a499c214a61947b4ef5312af34711d4c63e5c179318": [
+      "pyyaml-6.0.4.tar.gz",
+      "libyaml-0.2.6-fc96aa6.tar.gz"
+    ],
+    "cffi==2.1.1 --hash=sha256:42f6930c31dc7f50732c9ae793c2786c7b6b044195967bbdde40bb9be81c4cc0": [
+      "cffi-2.1.1.tar.gz",
+      "cffi-windows-libffi-LICENSE"
+    ]
+  },
+  "files": {
+    "cffi-2.1.1.tar.gz": {
+      "url": "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz",
+      "sha256": "dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be"
+    },
+    "cffi-windows-libffi-LICENSE": {
+      "url": "https://raw.githubusercontent.com/python-cffi/cffi/fd33e7700f0ebafe6f30bd5053f13327221b77a2/src/c/libffi_x86_x64/LICENSE",
+      "sha256": "40a537c7d74baeed3831304e92d1664ababd7ad8a3cf29f11a257c9e47145248"
+    },
+    "cryptography-50.0.2.tar.gz": {
+      "url": "https://files.pythonhosted.org/packages/9d/af/182eb91b0df3fe75c4d9f26fe70684569566745f6ba7e5c9c73a862c5252/cryptography-50.0.2.tar.gz",
+      "sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5"
+    },
+    "cyrus-sasl-2.1.26-24.el7_9.src.rpm": {
+      "sha256": "c49472bd08c6060f53a9dace005b81cf466836790d2dcb407a536820f6319e77",
+      "url": "https://vault.centos.org/7.9.2009/updates/Source/SPackages/cyrus-sasl-2.1.26-24.el7_9.src.rpm"
+    },
+    "e2fsprogs-1.42.9-19.el7.src.rpm": {
+      "sha256": "718f64bd465d1770eaf6490157a861d3dba2846b4a636a67d27bd4d38e6b86cf",
+      "url": "https://vault.centos.org/7.9.2009/os/Source/SPackages/e2fsprogs-1.42.9-19.el7.src.rpm"
+    },
+    "e2fsprogs-1.45.6-7.el8_10.src.rpm": {
+      "sha256": "7042d97c138a6b6c8d5a9282bf9bb736f8d377d4055fe0da2e0d3f459141b2a0",
+      "url": "https://vault.almalinux.org/8.10/BaseOS/Source/Packages/e2fsprogs-1.45.6-7.el8_10.src.rpm"
+    },
+    "freetds-1.5.19.tar.gz": {
+      "sha256": "ff70d0c8ae8dd23e7b1314274d6e9d30b479998415760b3fa656754b737c2bd6",
+      "url": "https://www.freetds.org/files/stable/freetds-1.5.19.tar.gz"
+    },
+    "keyutils-1.5.10-9.el8.src.rpm": {
+      "sha256": "13fec652f642858757755b64195189abef7c0ff8025e9807ddba467e4ad8fbb6",
+      "url": "https://vault.almalinux.org/8.10/BaseOS/Source/Packages/keyutils-1.5.10-9.el8.src.rpm"
+    },
+    "keyutils-1.5.8-3.el7.src.rpm": {
+      "sha256": "eff16e16f707fd28436afe4cf7b7c2e34b9f827e7f6beacf3c6eecbf74e9f850",
+      "url": "https://vault.centos.org/7.9.2009/os/Source/SPackages/keyutils-1.5.8-3.el7.src.rpm"
+    },
+    "krb5-1.18.2-34.el8_10.src.rpm": {
+      "sha256": "2ac8306fe7f9dad151f96017465e5144bc25729257f84f4e4b81c629d0630ef7",
+      "url": "https://vault.almalinux.org/8.10/BaseOS/Source/Packages/krb5-1.18.2-34.el8_10.src.rpm"
+    },
+    "krb5-1.22.2.tar.gz": {
+      "sha256": "3243ffbc8ea4d4ac22ddc7dd2a1dc54c57874c40648b60ff97009763554eaf13",
+      "url": "https://kerberos.org/dist/krb5/1.22/krb5-1.22.2.tar.gz"
+    },
+    "libffi-3.4.6.tar.gz": {
+      "url": "https://github.com/libffi/libffi/archive/v3.4.6.tar.gz",
+      "sha256": "9ac790464c1eb2f5ab5809e978a1683e9393131aede72d1b0a0703771d3c6cda"
+    },
+    "libselinux-2.9-11.el8_10.src.rpm": {
+      "sha256": "1a9f9af679cb4f57c4433012f829dccec9b38fe3ac749b63785f2b70f2875afd",
+      "url": "https://vault.almalinux.org/8.10/BaseOS/Source/Packages/libselinux-2.9-11.el8_10.src.rpm"
+    },
+    "libxcrypt-4.5.2.tar.gz": {
+      "sha256": "d99b548636894641e6b29b58ef592cab692e75672155a938c3209c187a872e1e",
+      "url": "https://codeload.github.com/besser82/libxcrypt/tar.gz/refs/tags/v4.5.2"
+    },
+    "libyaml-0.2.6-fc96aa6.tar.gz": {
+      "url": "https://codeload.github.com/yaml/libyaml/tar.gz/fc96aa689026e314f2177e69a2903ef045aec571",
+      "sha256": "440871f9c27ad79c3c2fe6c2b3e35be0fc92c0f9adb907723bd8bf3150d6ac2b"
+    },
+    "lz4-1.10.0.tar.gz": {
+      "sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+      "url": "https://codeload.github.com/lz4/lz4/tar.gz/refs/tags/v1.10.0"
+    },
+    "openldap-2.6.16.tgz": {
+      "sha256": "8d8452bc3f56aa7a392c62dd377733f83d1314eed6c52fe44028439a3bb4df18",
+      "url": "https://www.openldap.org/software/download/OpenLDAP/openldap-release/openldap-2.6.16.tgz"
+    },
+    "openssl-1.1.1k-18.el8_6.src.rpm": {
+      "sha256": "c1bfee60358147ce916a310817311674abb29f8956f9a09d7e3a30a2aec850f8",
+      "url": "https://vault.almalinux.org/8.10/BaseOS/Source/Packages/openssl-1.1.1k-18.el8_6.src.rpm"
+    },
+    "openssl-3.5.9.tar.gz": {
+      "sha256": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d",
+      "url": "https://codeload.github.com/openssl/openssl/tar.gz/refs/tags/openssl-3.5.9"
+    },
+    "openssl-3.6.3.tar.gz": {
+      "sha256": "c5524dd6bfaa8e8ff0f1be885c390d14f3ff0bd2de62a7311b65fcbb75cb7546",
+      "url": "https://codeload.github.com/openssl/openssl/tar.gz/refs/tags/openssl-3.6.3"
+    },
+    "openssl-3.6.5.tar.gz": {
+      "sha256": "f3091b7ccb41a11d877b7406b7afc9dd9c5003d299c6bb33cff882127bc06c91",
+      "url": "https://codeload.github.com/openssl/openssl/tar.gz/refs/tags/openssl-3.6.5"
+    },
+    "openssl-4.0.3.tar.gz": {
+      "url": "https://github.com/openssl/openssl/releases/download/openssl-4.0.3/openssl-4.0.3.tar.gz",
+      "sha256": "325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9"
+    },
+    "pcre2-10.32-3.el8_6.src.rpm": {
+      "sha256": "c995278b025eaa5598ceb2117a5710338210839fa5bca2a3b4a279e8afd25cb9",
+      "url": "https://vault.almalinux.org/8.10/BaseOS/Source/Packages/pcre2-10.32-3.el8_6.src.rpm"
+    },
+    "postgres-18.6.tar.gz": {
+      "sha256": "ff9b1187e3ab120282b9f3e09a5efba2425838b3a843150c5cb2f019f47ac400",
+      "url": "https://codeload.github.com/postgres/postgres/tar.gz/refs/tags/REL_18_6"
+    },
+    "postgresql-18.4.tar.bz2": {
+      "url": "https://ftp.postgresql.org/pub/source/v18.4/postgresql-18.4.tar.bz2",
+      "sha256": "81a81ec695fb0c7901407defaa1d2f7973617154cf27ba74e3a7ab8e64436094"
+    },
+    "psycopg-3.3.9-bced8a8.tar.gz": {
+      "sha256": "4f2d829269920e7f55697b89d460adfdab8515e694769b29abd0430353b7fb4c",
+      "url": "https://codeload.github.com/psycopg/psycopg/tar.gz/bced8a8993064a378d5ca852215d99f73f4c6cae"
+    },
+    "pymssql-2.4.5-23d3350.tar.gz": {
+      "sha256": "578220418cd6e0be5dc1bdcf36217747fe6d77e9e7fb1499c0c522d8e2ac30d1",
+      "url": "https://codeload.github.com/pymssql/pymssql/tar.gz/23d33502dfd3f291345e2bf9155c31a40d33b481"
+    },
+    "pymssql-2.4.6-8c23b48.tar.gz": {
+      "sha256": "7c357e83054b66b91f356dd8ff6334295d9051c4d190c3a23ac940ec72ca547a",
+      "url": "https://codeload.github.com/pymssql/pymssql/tar.gz/8c23b48486077146b01abbe91614cf640202f1b9"
+    },
+    "pyyaml-6.0.4.tar.gz": {
+      "url": "https://files.pythonhosted.org/packages/76/b8/c0b780928e2fb1c87e9e375818c6f121da2398b071012d1747be300b83f4/pyyaml-6.0.4.tar.gz",
+      "sha256": "e24bf71af8a432d7808fabff134d38dfe16d3cbb41f2873bb4b1e42422de0a1a"
+    },
+    "vcpkg-afa249f.tar.gz": {
+      "url": "https://codeload.github.com/microsoft/vcpkg/tar.gz/afa249f12f52ed8a3b919f195495ba8b330288d1",
+      "sha256": "484fe9fd9fce0fd0a01d9e8ea3185155e051f6803bdac4bac52c9b1ec0a21efb"
+    },
+    "win-iconv-0.0.8.zip": {
+      "url": "https://codeload.github.com/win-iconv/win-iconv/zip/v0.0.8",
+      "sha256": "2c29910a86470b4695885e78390f960e586f524a89fe2fc5f2f5e257e690c328"
+    },
+    "zlib-1.3.2.tar.gz": {
+      "sha256": "b99a0b86c0ba9360ec7e78c4f1e43b1cbdf1e6936c8fa0f6835c0cd694a495a1",
+      "url": "https://codeload.github.com/madler/zlib/tar.gz/refs/tags/v1.3.2"
+    }
+  }
+}

@@ -15,6 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+## [5.3.0] - 2026-12-09
+
+### Added
+
+- Install the standalone CLI from GitHub Releases using the Linux x86-64 tarball,
+  Debian amd64 package or Windows x64 ZIP. Each bundles Python and the SQLite,
+  PostgreSQL, MySQL, Oracle Thin and SQL Server drivers, so installation requires
+  no separate Python or PyPI access. The release includes matching driver and
+  Debian runtime sources and SHA-256 checksums for all five downloads.
+
+### Fixed
+
+- The DuckDB parser tests now account for how DuckDB 2.0.1 normalizes Unicode
+  whitespace. This fixes the failure in the `sqlglot-newest` CI job. The
+  analysis extra supports SQLGlot `>=30.23.0,<30.31`.
+
 ## [5.2.0] - 2026-11-16
 
 ### Added
@@ -5891,7 +5907,8 @@ All additions are backward compatible (MINOR): two new modules, two new
 - Cross-platform distributions (Windows, Linux, macOS).
 - Modular provider architecture for easy database support extension.
 
-[Unreleased]: https://github.com/dblift/dblift/compare/v5.2.0...develop
+[Unreleased]: https://github.com/dblift/dblift/compare/v5.3.0...develop
+[5.3.0]: https://github.com/dblift/dblift/compare/v5.2.0...v5.3.0
 [5.2.0]: https://github.com/dblift/dblift/compare/v5.1.7...v5.2.0
 [5.1.7]: https://github.com/dblift/dblift/compare/v5.1.6...v5.1.7
 [5.1.6]: https://github.com/dblift/dblift/compare/v5.1.5...v5.1.6

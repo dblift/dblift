@@ -1,28 +1,15 @@
 #!/usr/bin/env python3
 """
-Script to automate the release process for dblift.
+Prepare version and changelog changes for a release PR:
 
-This script:
-1. Renames ``## [Unreleased]`` in ``CHANGELOG.md`` (Keep a Changelog format) to
-   ``## [<version>] - <today>``, then inserts a fresh empty ``## [Unreleased]``
-   section above it
-2. Bumps ``version`` in ``pyproject.toml`` and ``__version__`` in ``__init__.py``
-3. Creates a git commit with these changes
-4. Creates an annotated git tag ``v<version>``
-5. Optionally pushes the branch and tag to ``origin`` (expects ``main`` — adjust
-   if your release lands on ``develop`` first)
+    python scripts/create_release.py --prepare-only [--dry-run] X.Y.Z
 
-Usage:
-    python scripts/create_release.py [--dry-run] [--push] <version>
+This mode updates both version markers, rolls Unreleased into a dated changelog
+section, and updates its comparison links. Commit the result on the release
+branch and follow the promotion and publication steps in scripts/README.md.
 
-After running, update the ``[Unreleased]:`` / ``[x.y.z]:`` compare links at the
-bottom of ``CHANGELOG.md`` if your release workflow expects them (this repo
-typically commits those in the same release-prep PR).
-
-Examples:
-    python scripts/create_release.py --dry-run 1.7.0
-    python scripts/create_release.py --dry-run 5.0.0a1
-    python scripts/create_release.py --push 1.7.0
+The legacy invocation without --prepare-only also commits and tags locally.
+--push additionally pushes main and the tag to origin.
 """
 
 import argparse
@@ -30,10 +17,14 @@ import datetime
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
-# x.y.z with an optional PEP 440 pre-release suffix (aN, bN, rcN).
-VERSION_PATTERN = r"\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?"
+# PyPI wheel versions use ASCII numbers without leading zeroes.
+VERSION_NUMBER = r"(?:0|[1-9][0-9]*)"
+VERSION_PATTERN = (
+    rf"{VERSION_NUMBER}\.{VERSION_NUMBER}\.{VERSION_NUMBER}(?:(?:a|b|rc){VERSION_NUMBER})?"
+)
 
 
 def run_command(cmd, dry_run=False):
@@ -51,112 +42,101 @@ def run_command(cmd, dry_run=False):
     return result.stdout.strip(), result.returncode
 
 
-def update_changelog(version, dry_run=False):
-    """
-    Update CHANGELOG.md by moving ``## [Unreleased]`` to ``## [<version>] - <date>``.
+def changelog_update(version, previous=None):
+    path = Path("CHANGELOG.md")
+    content = path.read_text(encoding="utf-8")
+    heading = r"^## \[Unreleased\]$"
+    if len(re.findall(heading, content, flags=re.MULTILINE)) != 1:
+        raise ValueError("Expected one ## [Unreleased] heading in CHANGELOG.md")
+    if previous is not None:
+        # The release PR rolls both comparison links forward from the current tag.
+        if re.search(rf"^(?:## )?\[{re.escape(version)}\](?: -|:)", content, re.MULTILINE):
+            raise ValueError(f"Version {version} already appears in CHANGELOG.md")
+        link = (
+            rf"^\[Unreleased\]: (?P<base>https://\S+/compare/)v{re.escape(previous)}\.\.\.develop$"
+        )
+        content, count = re.subn(
+            link,
+            rf"[Unreleased]: \g<base>v{version}...develop\n"
+            rf"[{version}]: \g<base>v{previous}...v{version}",
+            content,
+            flags=re.MULTILINE,
+        )
+        if count != 1:
+            raise ValueError(f"Expected one Unreleased comparison from v{previous} to develop")
 
-    Expects Keep a Changelog-style headings (``## [Unreleased]``). Inserts a fresh
-    empty ``## [Unreleased]`` block *above* the newly dated section.
-    """
-    changelog_path = Path("CHANGELOG.md")
-    if not changelog_path.exists():
-        print("Error: CHANGELOG.md not found!")
-        return False
+    sections = "\n\n".join(
+        ("## [Unreleased]", "### Added", "### Changed", "### Fixed", "### Removed")
+    )
+    release = f"## [{version}] - {datetime.date.today().isoformat()}"
+    return {path: re.sub(heading, f"{sections}\n\n{release}", content, flags=re.MULTILINE)}
 
-    today = datetime.date.today().strftime("%Y-%m-%d")
 
-    with open(changelog_path, "r") as f:
-        content = f.read()
+def version_updates(version):
+    project = Path("pyproject.toml")
+    marker = Path("dblift/__init__.py")
+    metadata = project.read_text(encoding="utf-8")
+    package = marker.read_text(encoding="utf-8")
+    previous = tomllib.loads(metadata).get("project", {}).get("version")
+    if not isinstance(previous, str) or not re.fullmatch(VERSION_PATTERN, previous):
+        raise ValueError("Expected a DBLift version in [project] in pyproject.toml")
+    if previous == version:
+        raise ValueError(f"Project version is already {version}")
 
-    if "## [Unreleased]" not in content:
-        print("Error: No ## [Unreleased] section found in CHANGELOG.md")
-        return False
+    # Restrict the replacement to the project table; tools can have their own version keys.
+    section = re.search(r"^\[project\][ \t]*\n.*?(?=^\[|\Z)", metadata, re.MULTILINE | re.DOTALL)
+    assignment = rf"""^(version[ \t]*=[ \t]*)(['"]){re.escape(previous)}\2"""
+    if section is None or not re.search(assignment, section[0], re.MULTILINE):
+        raise ValueError("Cannot locate the [project] version assignment")
+    updated = re.sub(assignment, rf"\g<1>\g<2>{version}\g<2>", section[0], flags=re.MULTILINE)
+    metadata = metadata[: section.start()] + updated + metadata[section.end() :]
 
-    new_unreleased = """## [Unreleased]
+    assignment = rf"""^(__version__[ \t]*=[ \t]*)(['"]){re.escape(previous)}\2"""
+    package, count = re.subn(assignment, rf"\g<1>\g<2>{version}\g<2>", package, flags=re.MULTILINE)
+    if count != 1:
+        raise ValueError(f"Expected __version__ = {previous!r} in {marker}")
+    return previous, {project: metadata, marker: package}
 
-### Added
 
-### Changed
-
-### Fixed
-
-### Removed
-
-"""
-
-    header = f"## [{version}] - {today}"
-    # Rename the first Unreleased section to the release heading
-    renamed = content.replace("## [Unreleased]", header, 1)
-    pos = renamed.find(header)
-    if pos < 0:
-        print("Error: Could not locate release heading after rename")
-        return False
-
-    updated_content = renamed[:pos] + new_unreleased + renamed[pos:]
-
-    if dry_run:
-        print("Would update CHANGELOG.md with:")
-        print(updated_content[:500] + "...")  # Show beginning of the file
-    else:
-        with open(changelog_path, "w") as f:
-            f.write(updated_content)
-        print("Updated CHANGELOG.md")
-
-    return True
+def write_updates(updates, dry_run):
+    originals = {}
+    try:
+        for path, content in updates.items():
+            if dry_run:
+                print(f"Would update {path}")
+                continue
+            originals[path] = path.read_text(encoding="utf-8")
+            path.write_text(content, encoding="utf-8")
+            print(f"Updated {path}")
+    except OSError:
+        for path, original in reversed(originals.items()):
+            if path.read_text(encoding="utf-8") != original:
+                path.write_text(original, encoding="utf-8")
+        raise
 
 
 def update_version_in_files(version, dry_run=False):
-    """
-    Update version number in ``pyproject.toml`` and root ``__version__``.
-    """
-    success = True
+    """Update both DBLift version markers after checking that they agree."""
+    try:
+        _, updates = version_updates(version)
+        write_updates(updates, dry_run)
+    except FileNotFoundError as error:
+        print(f"Error: {error.filename} not found")
+        return False
+    except (OSError, ValueError) as error:
+        print(f"Error: {error}")
+        return False
+    return True
 
-    pyproject = Path("pyproject.toml")
-    if pyproject.exists():
-        text = pyproject.read_text()
-        # Only the [project] version line (first occurrence at line start)
-        updated = re.sub(
-            rf'^version = "{VERSION_PATTERN}"',
-            f'version = "{version}"',
-            text,
-            count=1,
-            flags=re.MULTILINE,
-        )
-        if updated != text:
-            if dry_run:
-                print(f"Would update version in {pyproject}")
-            else:
-                pyproject.write_text(updated)
-                print(f"Updated version in {pyproject}")
-        else:
-            print(f"Warning: No version line found in {pyproject}")
-            success = False
-    else:
-        print("Warning: pyproject.toml not found")
-        success = False
 
-    # The package marker moved to dblift/__init__.py when the tree was
-    # collapsed into one namespace (4.0.0). A missing file is an error, not a
-    # skip: a silent skip ships a wheel whose metadata and __version__ differ.
-    init_py = Path("dblift") / "__init__.py"
-    if init_py.exists():
-        text = init_py.read_text()
-        version_pattern = rf'__version__\s*=\s*[\'"]({VERSION_PATTERN})[\'"]'
-        if re.search(version_pattern, text):
-            updated = re.sub(version_pattern, f'__version__ = "{version}"', text)
-            if dry_run:
-                print(f"Would update version in {init_py}")
-            else:
-                init_py.write_text(updated)
-                print(f"Updated version in {init_py}")
-        else:
-            print(f"Warning: No __version__ pattern in {init_py}")
-            success = False
-    else:
-        print(f"Warning: {init_py} not found")
-        success = False
-
-    return success
+def update_changelog(version, dry_run=False):
+    """Roll Unreleased notes into the dated section for a version."""
+    try:
+        write_updates(changelog_update(version), dry_run)
+    except (OSError, ValueError) as error:
+        print(f"Error: {error}")
+        return False
+    return True
 
 
 def create_git_commit(version, dry_run=False):
@@ -265,7 +245,11 @@ def main():
     parser = argparse.ArgumentParser(description="Create a new release for dblift")
     parser.add_argument("version", help="The version number to release (e.g., 0.4.0)")
     parser.add_argument("--dry-run", action="store_true", help="Don't make any actual changes")
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--prepare-only", action="store_true", help="Update release files for review in a PR"
+    )
+    modes.add_argument(
         "--push", action="store_true", help="Push changes to GitHub after creating the release"
     )
 
@@ -278,18 +262,20 @@ def main():
         sys.exit(1)
 
     # Check if git is clean
-    if not dry_run and not check_git_status():
+    if not args.prepare_only and not dry_run and not check_git_status():
         sys.exit(1)
 
     print(f"Creating release for version {version}" + (" (DRY RUN)" if dry_run else ""))
 
-    # Update CHANGELOG.md
-    if not update_changelog(version, dry_run):
-        sys.exit(1)
+    try:
+        previous, updates = version_updates(version)
+        updates.update(changelog_update(version, previous if args.prepare_only else None))
+        write_updates(updates, dry_run)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"Error: {error}\n")
 
-    # Update version in files
-    if not update_version_in_files(version, dry_run):
-        print("Warning: Some version files could not be updated")
+    if args.prepare_only:
+        return 0
 
     # Create git commit
     if not create_git_commit(version, dry_run):
@@ -317,7 +303,7 @@ def main():
             sys.exit(1)
 
         print(f"\nRelease {version} has been created and pushed to GitHub")
-        print("The GitHub Actions workflow should now build and create the release.")
+        print("Publish a GitHub Release for the pushed tag to start the PyPI workflow.")
     else:
         print(f"\nRelease {version} has been created locally")
         print("To push it to GitHub, run:")
