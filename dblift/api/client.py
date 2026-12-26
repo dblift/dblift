@@ -1,5 +1,6 @@
 """Main client for programmatic access to DBLift."""
 
+import os
 import threading
 from functools import wraps
 from pathlib import Path
@@ -32,6 +33,7 @@ from dblift.api._client_factory import (
 )
 from dblift.api.events import EventEmitter, EventType, use_client_emitter
 from dblift.config import DbliftConfig
+from dblift.core.constants import ENV_PREFIX
 from dblift.core.exceptions import CallerTransactionError, InvalidTargetVersionError
 from dblift.core.logger.results import (
     BaselineResult,
@@ -257,6 +259,10 @@ class DBLiftClient:
         the "Thread Safety" section of the API reference for the full
         contract.
     """
+
+    # Only wrappers that enforce DBLIFT_RELEASE_DIR before delegating to
+    # this client's migrate() may declare this capability.
+    supports_verified_migrate = False
 
     _caller_transaction_provider: Optional[TransactionalProvider] = None
 
@@ -513,6 +519,17 @@ class DBLiftClient:
             MigrateResult with details of applied migrations
         """
         self._guard_scripts_dir_kwarg(kwargs)
+        release_var = f"{ENV_PREFIX}RELEASE_DIR"
+        if release_var in os.environ and type(self).supports_verified_migrate is not True:
+            # Never silently fall back to ordinary execution if a client failed to load.
+            message = f"{release_var} requires a client that supports verified migrations."
+            result = MigrateResult()
+            result.target_schema = self.config.database.schema
+            result.set_error(message)
+            result.complete()
+            self.logger.error(message)
+            return result
+
         dry_run = dry_run or self.config.dry_run
         tags = self._resolve_run_option(tags, self.config.tags)
         exclude_tags = self._resolve_run_option(exclude_tags, self.config.exclude_tags)
