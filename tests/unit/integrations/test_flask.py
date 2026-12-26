@@ -146,3 +146,23 @@ def test_init_dblift_and_register_cli_together(tmp_path: Path) -> None:
         assert result is not None
     finally:
         setup_client.close()
+
+
+@pytest.mark.parametrize("requirement", ["DBLIFT_CHECK_DRIFT", "DBLIFT_RELEASE_DIR"])
+def test_cli_propagates_refused_migration(tmp_path, monkeypatch, requirement):
+    pytest.importorskip("flask")
+    from flask import Flask
+
+    from dblift.integrations.flask import register_cli
+
+    app = Flask(__name__)
+    engine, _, client = _setup_pending_db(tmp_path)
+    try:
+        monkeypatch.setenv(requirement, "true")
+        register_cli(app, client)
+        result = app.test_cli_runner().invoke(args=["dblift-migrate"])
+        assert result.exit_code == 1
+        assert requirement in result.output
+    finally:
+        client.close()
+        engine.dispose()

@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Flask's `dblift-migrate` now exits with an error when the migration fails.
+- When `DBLIFT_CHECK_DRIFT` is set, even to an empty string, `migrate` requires
+  a client that enforces schema drift checks before applying migrations.
 - `DBLIFT_RELEASE_DIR` is reserved for verified migrations. When it is set,
   even to an empty string, `migrate` requires a compatible client.
 

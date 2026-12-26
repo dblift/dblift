@@ -73,3 +73,11 @@ def test_migrate_refuses_unsupported_release_before_connecting(project, monkeypa
     assert "DBLIFT_RELEASE_DIR" in out.out + out.err
     assert "/private/approved/revision" not in out.out + out.err
     assert not (project / "x.db").exists()
+
+
+def test_migrate_requires_drift_check_support_before_connecting(project, monkeypatch, capsys):
+    monkeypatch.setenv("DBLIFT_CHECK_DRIFT", "true")
+    assert _migrate(monkeypatch, "sqlite:///x.db") == 1
+    out = capsys.readouterr()
+    assert "DBLIFT_CHECK_DRIFT" in out.out + out.err
+    assert not (project / "x.db").exists()

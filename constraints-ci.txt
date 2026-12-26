@@ -11,7 +11,7 @@
 # corpus was recorded on.
 #
 # Regenerate after a deliberate bump:
-#   python -m venv /tmp/ci && /tmp/ci/bin/pip install -e ".[dev,postgresql,mysql,mariadb,oracle,sqlserver,db2,duckdb,cosmosdb,mongodb,django,mcp]"
+#   python -m venv /tmp/ci && /tmp/ci/bin/pip install -e ".[dev,postgresql,mysql,mariadb,oracle,sqlserver,db2,duckdb,cosmosdb,mongodb,django,flask,mcp]"
 #   /tmp/ci/bin/pip freeze --exclude-editable | grep -v -i '^dblift' > constraints-ci.txt   (keep this header)
 annotated-types==0.8.0
 anyio==4.15.1
@@ -23,6 +23,7 @@ azure-cosmos==4.16.4
 azure-identity==1.25.3
 bandit==1.9.4
 black==26.5.1
+blinker==1.9.0
 boolean.py==5.0
 CacheControl==0.14.4
 certifi==2026.7.22
@@ -46,6 +47,7 @@ execnet==2.1.2
 filelock==3.32.5
 flake8==7.3.0
 flake8-tidy-imports==4.12.0
+Flask==3.1.3
 grimp==3.17
 h11==0.16.0
 httpcore2==2.12.0
@@ -57,6 +59,7 @@ idna==3.19
 import-linter==2.15
 iniconfig==2.3.0
 isort==9.0.1
+itsdangerous==2.2.0
 Jinja2==3.1.6
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
@@ -141,4 +144,5 @@ typing_extensions==4.16.0
 urllib3==2.7.0
 uvicorn==0.52.4
 virtualenv==21.7.8
+Werkzeug==3.1.9
 xenon==0.9.3
