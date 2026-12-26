@@ -260,9 +260,9 @@ class DBLiftClient:
         contract.
     """
 
-    # Only wrappers that enforce DBLIFT_RELEASE_DIR before delegating to
-    # this client's migrate() may declare this capability.
+    # Only wrappers enforcing each requirement before delegation may declare support.
     supports_verified_migrate = False
+    supports_drift_check = False
 
     _caller_transaction_provider: Optional[TransactionalProvider] = None
 
@@ -519,10 +519,16 @@ class DBLiftClient:
             MigrateResult with details of applied migrations
         """
         self._guard_scripts_dir_kwarg(kwargs)
-        release_var = f"{ENV_PREFIX}RELEASE_DIR"
-        if release_var in os.environ and type(self).supports_verified_migrate is not True:
-            # Never silently fall back to ordinary execution if a client failed to load.
-            message = f"{release_var} requires a client that supports verified migrations."
+        # Never silently fall back to ordinary execution if a required client failed to load.
+        requirements = (
+            ("RELEASE_DIR", type(self).supports_verified_migrate, "verified migrations"),
+            ("CHECK_DRIFT", type(self).supports_drift_check, "schema drift checks"),
+        )
+        for suffix, supported, description in requirements:
+            variable = f"{ENV_PREFIX}{suffix}"
+            if variable not in os.environ or supported is True:
+                continue
+            message = f"{variable} requires a client that supports {description}."
             result = MigrateResult()
             result.target_schema = self.config.database.schema
             result.set_error(message)

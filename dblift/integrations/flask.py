@@ -80,6 +80,8 @@ def register_cli(app: Flask, client: DBLiftClient) -> None:
     @with_appcontext
     def dblift_migrate() -> None:
         """Apply pending DBLift migrations."""
-        client.migrate()
+        result = client.migrate()
+        if not result.success:
+            raise click.ClickException(result.error_message or "Migration failed")
 
     app.cli.add_command(dblift_migrate)
