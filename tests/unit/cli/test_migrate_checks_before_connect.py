@@ -64,3 +64,12 @@ def test_unreachable_database_is_reported_as_a_connection_error(project, monkeyp
     assert _migrate(monkeypatch, UNREACHABLE_URL) == 1
     out = capsys.readouterr()
     assert "ConnectionError: Connection failed: host unreachable" in out.out + out.err
+
+
+def test_migrate_refuses_unsupported_release_before_connecting(project, monkeypatch, capsys):
+    monkeypatch.setenv("DBLIFT_RELEASE_DIR", "/private/approved/revision")
+    assert _migrate(monkeypatch, "sqlite:///x.db") == 1
+    out = capsys.readouterr()
+    assert "DBLIFT_RELEASE_DIR" in out.out + out.err
+    assert "/private/approved/revision" not in out.out + out.err
+    assert not (project / "x.db").exists()

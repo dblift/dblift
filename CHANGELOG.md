@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `DBLIFT_RELEASE_DIR` is reserved for verified migrations. When it is set,
+  even to an empty string, `migrate` requires a compatible client.
+
 ### Fixed
 
 ### Removed
