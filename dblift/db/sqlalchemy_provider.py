@@ -11,7 +11,7 @@ are left abstract for per-DB subclasses (e.g. SqliteNativeProvider).
 import re
 import threading
 from contextlib import AbstractContextManager, contextmanager, nullcontext
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Tuple
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine, Transaction
@@ -227,6 +227,9 @@ class SqlAlchemyProvider(NativeProvider, TransactionalProvider):
             An open sqlalchemy.engine.Connection.
         """
         with self._lock:
+            # An invalidated wrapper may reconnect even if it is not closed.
+            if self._check_mark_session is not None:
+                self._check_mark_session()
             if self._connection is None or self._connection.closed:
                 self.create_connection()
             if self._connection is None:
@@ -474,6 +477,80 @@ class SqlAlchemyProvider(NativeProvider, TransactionalProvider):
             if "transaction is aborted" in str(exc).lower():
                 raise TransactionAbortedError(str(exc)) from exc
             raise
+
+    # Dialects opt in alongside a DML-only history insert. Do not inherit
+    # support for engines derived from another provider.
+    _mark_dialect: Optional[str] = None
+    _check_mark_session: Optional[Callable[[], None]] = None
+
+    @contextmanager
+    def _mark_transaction(self, check_lock: Callable[[], None]) -> Iterator[Callable[[], None]]:
+        """Keep all history and accompanying writes on the checked database session."""
+        with self._lock:
+            conn = self._connection
+            if (
+                self._mark_dialect != self.canonical_dialect_key
+                or self.is_caller_owned()
+                or self.has_explicit_transaction()
+                or conn is None
+                or conn.closed
+                or conn.invalidated
+            ):
+                raise RuntimeError("An owned, locked session is required")
+            driver = conn.connection.driver_connection
+            if driver is None or driver.autocommit is not False:
+                raise RuntimeError("Autocommit cannot record a batch")
+            check_lock()
+            # An earlier catalog read may have autobegun a transaction.
+            try:
+                self._end_open_transaction(conn)
+                tx = self._tx = conn.begin()
+            except BaseException:
+                conn.invalidate()
+                raise
+
+            def verify_session() -> None:
+                """Reject a replaced session or a transaction that has ended."""
+                if (
+                    self._connection is not conn
+                    or conn.closed
+                    or conn.invalidated
+                    or driver is None
+                    or driver.autocommit is not False
+                    or conn.connection.driver_connection is not driver
+                    or self._tx is not tx
+                    or conn.get_transaction() is not tx
+                    or not tx.is_active
+                ):
+                    raise RuntimeError("Lost the session or transaction")
+
+            def guard() -> None:
+                """Confirm lock ownership on the original transaction before writing."""
+                check_lock()
+                verify_session()
+
+            self._check_mark_session = verify_session
+            committing = False
+            try:
+                yield guard
+                guard()
+                committing = True
+                tx.commit()
+            except BaseException:
+                try:
+                    if tx.is_active:
+                        tx.rollback()
+                except BaseException:
+                    conn.invalidate()
+                    raise
+                # A failed commit can deactivate the SQLAlchemy transaction
+                # before rollback reaches the database. Never reuse that session.
+                if committing:
+                    conn.invalidate()
+                raise
+            finally:
+                self._check_mark_session = None
+                self._tx = None
 
     def begin_transaction(self) -> None:
         """Begin an explicit database transaction."""

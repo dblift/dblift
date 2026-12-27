@@ -61,6 +61,7 @@ _GLOBAL_BOOLEAN_FLAGS = frozenset(
 )
 _SUBCOMMAND_BOOLEAN_FLAGS = frozenset(
     {
+        "--check-drift",
         "--clean-disabled",
         "--clean-enabled",
         "--dry-run",

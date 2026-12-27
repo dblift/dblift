@@ -1,5 +1,6 @@
 """Main client for programmatic access to DBLift."""
 
+import os
 import threading
 from functools import wraps
 from pathlib import Path
@@ -32,6 +33,7 @@ from dblift.api._client_factory import (
 )
 from dblift.api.events import EventEmitter, EventType, use_client_emitter
 from dblift.config import DbliftConfig
+from dblift.core.constants import ENV_PREFIX
 from dblift.core.exceptions import CallerTransactionError, InvalidTargetVersionError
 from dblift.core.logger.results import (
     BaselineResult,
@@ -257,6 +259,11 @@ class DBLiftClient:
         the "Thread Safety" section of the API reference for the full
         contract.
     """
+
+    # Only wrappers enforcing each requirement before delegation may declare support.
+    supports_verified_migrate = False
+    supports_drift_check = False
+    supports_configured_drift_check = False
 
     _caller_transaction_provider: Optional[TransactionalProvider] = None
 
@@ -513,6 +520,35 @@ class DBLiftClient:
             MigrateResult with details of applied migrations
         """
         self._guard_scripts_dir_kwarg(kwargs)
+        # Never silently fall back to ordinary execution if a required client failed to load.
+        release = f"{ENV_PREFIX}RELEASE_DIR"
+        drift = f"{ENV_PREFIX}CHECK_DRIFT"
+        requirements = (
+            (
+                release,
+                release in os.environ,
+                type(self).supports_verified_migrate,
+                "verified migrations",
+            ),
+            (drift, drift in os.environ, type(self).supports_drift_check, "schema drift checks"),
+            (
+                "migrations.check_drift",
+                self.config.migrations.check_drift is True,
+                type(self).supports_configured_drift_check,
+                "schema drift checks",
+            ),
+        )
+        for source, required, supported, description in requirements:
+            if not required or supported is True:
+                continue
+            message = f"{source} requires a client that supports {description}."
+            result = MigrateResult()
+            result.target_schema = self.config.database.schema
+            result.set_error(message)
+            result.complete()
+            self.logger.error(message)
+            return result
+
         dry_run = dry_run or self.config.dry_run
         tags = self._resolve_run_option(tags, self.config.tags)
         exclude_tags = self._resolve_run_option(exclude_tags, self.config.exclude_tags)

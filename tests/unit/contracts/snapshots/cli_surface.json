@@ -196,6 +196,8 @@
   "mcp :: <command>",
   "migrate :: --analysis-mode",
   "migrate :: --analysis-mode :: _StoreAction|nargs=None|choices=['execution', 'full']|default='full'",
+  "migrate :: --check-drift",
+  "migrate :: --check-drift :: _StoreTrueAction|nargs=0|choices=None|default=None",
   "migrate :: --db-password",
   "migrate :: --db-password :: _StoreAction|nargs=None|choices=None|default=suppress",
   "migrate :: --db-schema",

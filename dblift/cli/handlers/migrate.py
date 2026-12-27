@@ -28,6 +28,16 @@ def _migrate_result_to_dict(result: Any, dry_run: bool) -> Dict[str, Any]:
         "migrations": [_migration_info_to_dict(m) for m in result.migrations],
         "migrations_applied": list(result.migrations_applied),
     }
+    if isinstance(result.data, dict):
+        status = result.data.get("mark_status")
+        if type(status) is str and status in (
+            "marked",
+            "dry_run",
+            "already_marked",
+            "unknown",
+            "committed",
+        ):
+            data["mark_status"] = status
     # Reuse the same show-sql shape/sanitization JsonFormatter uses for the
     # text/HTML log formats, instead of duplicating its getattr/sanitize pair
     # here. It returns both `show_sql` and `sql` when show_sql is set, and {}
@@ -62,6 +72,9 @@ def _handle_migrate(ctx: CliCommandContext) -> Tuple[bool, Any]:
 
         return run_json_guarded(ctx, "VALIDATE", _validate_call, _validate_result_to_dict)
 
+    # In a chain the first command built the shared config without migrate's flags.
+    if vars(ctx.args).get("check_drift"):
+        ctx.client.config.migrations.check_drift = True
     dry_run = bool(ctx.args.dry_run)
 
     def migrate_call() -> Any:
