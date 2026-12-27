@@ -3,7 +3,7 @@
 import os
 import re
 import time
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from dblift.config import DbliftConfig
 from dblift.core.constants import DEFAULT_HISTORY_TABLE
@@ -238,6 +238,7 @@ class OracleProvider(SqlLeaseLockingProvider):
     """Oracle provider implementation using native SQLAlchemy/python-oracledb."""
 
     canonical_dialect_key = "oracle"
+    _mark_dialect = canonical_dialect_key
     provider_transport = "native"
     LOCK_X_MODE = 6
     MIGRATION_LOCK_TABLE = _MIGRATION_LOCK_TABLE.upper()
@@ -807,8 +808,13 @@ class OracleProvider(SqlLeaseLockingProvider):
     ) -> None:
         """Insert a migration row into Oracle history."""
         raw_table = table_name or DEFAULT_HISTORY_TABLE
-        table = _oracle_name(raw_table)
         self.create_migration_history_table_if_not_exists(schema, table_name=raw_table)
+        self._insert_existing_history(schema, migration_info, raw_table)
+
+    def _insert_existing_history(
+        self, schema: str, migration_info: Mapping[str, object], table_name: str
+    ) -> None:
+        table = _oracle_name(table_name)
         success_value = 1 if migration_info.get("success", True) else 0
         installed_on = installed_on_to_bind(migration_info.get("installed_on"))
         installed_on_expr = "?" if installed_on is not None else "SYSDATE"

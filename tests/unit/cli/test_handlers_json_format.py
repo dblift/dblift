@@ -760,3 +760,29 @@ def test_migration_info_to_dict_carries_analysis_or_null():
 
     assert _migration_info_to_dict(_migration(analysis=analysis))["analysis"] == analysis
     assert _migration_info_to_dict(_migration(analysis=None))["analysis"] is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "status", ["marked", "dry_run", "already_marked", "unknown", "committed", "invalid", ["marked"]]
+)
+def test_migrate_json_exposes_only_known_mark_status(capsys, status):
+    from dblift.cli.handlers.migrate import _handle_migrate
+
+    client = MagicMock()
+    dry = status == "dry_run"
+    client.migrate.return_value = _result(
+        MigrateResult,
+        data={"mark_status": status, "private": "secret"},
+        dry_run_count=2 if dry else 0,
+        success=status not in ("committed", "unknown"),
+    )
+    args = _args("migrate", format="json", dry_run=dry, mark_as_executed=True, versions="43,45")
+    _handle_migrate(CliCommandContext(client=client, args=args, log=MagicMock()))
+    payload = json.loads(capsys.readouterr().out)
+    assert "secret" not in str(payload)
+    if status == "invalid" or isinstance(status, list):
+        assert "mark_status" not in payload
+    else:
+        assert payload["mark_status"] == status
+    assert payload["dry_run_count"] == (2 if dry else 0)

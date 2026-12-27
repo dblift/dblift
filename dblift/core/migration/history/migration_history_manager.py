@@ -4,7 +4,7 @@ the DB."""
 import logging
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Dict, List, Mapping, Optional, Union, cast
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Union, cast
 
 from dblift.core.constants import DEFAULT_HISTORY_TABLE
 from dblift.core.logger import Log
@@ -240,7 +240,20 @@ class MigrationHistoryManager:
                     f"{len(migration.sql_content) if hasattr(migration, 'sql_content') else 'N/A'}"
                 )
 
-        migration_info = {
+        migration_info = self._history_row(migration, success_flag, execution_time)
+        # Log the actual values we're passing to the provider
+        if hasattr(self, "logger") and self.logger:
+            self.logger.debug(
+                f"Recorded migration info: script={migration_info['script']}, "
+                f"type={migration_info['type']}"
+            )
+
+        self.provider.record_migration(self.schema, migration_info, self.history_table)
+
+    def _history_row(
+        self, migration: Migration, success_flag: bool, execution_time: int
+    ) -> Dict[str, object]:
+        return {
             "script": migration.script_name,
             "version": migration.version,
             "description": migration.description,
@@ -256,14 +269,41 @@ class MigrationHistoryManager:
             "installed_by": self.installed_by,
         }
 
-        # Log the actual values we're passing to the provider
-        if hasattr(self, "logger") and self.logger:
-            self.logger.debug(
-                f"Recorded migration info: script={migration_info['script']}, "
-                f"type={migration_info['type']}"
-            )
+    def record_mark_batch(
+        self,
+        migrations: Sequence[Migration],
+        *,
+        check_lock: Callable[[], None],
+        after_record: Callable[[], None],
+    ) -> None:
+        """Record a checked selection and its accompanying DML in one owned transaction.
 
-        self.provider.record_migration(self.schema, migration_info, self.history_table)
+        The caller owns the migration lock and validates the scripts. Both hooks
+        must raise on failure and must never commit, reconnect or issue DDL.
+        """
+        if not migrations or len({m.version for m in migrations}) != len(migrations):
+            raise ValueError("Expected a nonempty selection of distinct versions")
+        rows = []
+        for migration in migrations:
+            if migration.type is not MigrationType.SQL or not migration.version:
+                raise ValueError("Expected versioned SQL migrations")
+            row = self._history_row(migration, True, 0)
+            description = "[marked] " + (migration.description or "")
+            row["description"] = description.encode("utf-8")[:200].decode("utf-8", "ignore")
+            rows.append(row)
+        try:
+            with self.provider._mark_transaction(check_lock) as guard:
+                for row in rows:
+                    guard()
+                    self.provider._insert_existing_history(self.schema, row, self.history_table)
+                guard()
+                after_record()
+        except BaseException as exc:
+            if not isinstance(exc, Exception):
+                raise
+            raise RuntimeError(
+                "Unable to confirm marked history. Verify before retrying."
+            ) from None
 
     def create_schema_and_history_table(
         self, create_schema: bool = False, *, ensure_schema: bool = False

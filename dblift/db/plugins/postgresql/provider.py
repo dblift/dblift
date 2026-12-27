@@ -4,7 +4,7 @@ import io
 import time
 from contextlib import AbstractContextManager, nullcontext
 from itertools import takewhile
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from sqlalchemy.engine import Connection
 
@@ -76,6 +76,7 @@ class PostgreSqlProvider(SqlAlchemyProvider):
     """PostgreSQL provider implementation using native SQLAlchemy connections."""
 
     canonical_dialect_key = "postgresql"
+    _mark_dialect = canonical_dialect_key
     MIGRATION_LOCK_TABLE = _MIGRATION_LOCK_TABLE
 
     #: Wrap every ``clean`` drop in a savepoint — see :meth:`drop_object`.
@@ -406,6 +407,11 @@ class PostgreSqlProvider(SqlAlchemyProvider):
         neither, so allocate their next rank from history under the lock.
         """
         self.create_migration_history_table_if_not_exists(schema, table_name=table_name)
+        self._insert_existing_history(schema, migration_info, table_name)
+
+    def _insert_existing_history(
+        self, schema: str, migration_info: Mapping[str, object], table_name: str
+    ) -> None:
         installed_on = installed_on_to_bind(migration_info.get("installed_on"))
         installed_on_column = ", installed_on" if installed_on is not None else ""
         installed_on_value = ", ?" if installed_on is not None else ""

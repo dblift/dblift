@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- When a client reports the outcome of a verified mark, `migrate --format json`
+  now includes `mark_status`. A dry run reports `dry_run`, a successful mark
+  reports `marked`, and a confirmed retry reports `already_marked`. A failure
+  after commit reports `committed` or `unknown` when confirmation was lost.
+
 - Use `dblift migrate --check-drift` or set `migrations.check_drift: true` in
   YAML to require a schema drift check before migration. A client without
   support for this option refuses to migrate before opening the database.
