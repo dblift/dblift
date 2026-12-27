@@ -677,6 +677,12 @@ class DirectoryConfig:
             return {"path": self.path, "recursive": self.recursive}
 
 
+def _check_drift_flag(value: object) -> bool:
+    if not isinstance(value, bool):
+        raise ConfigurationError("migrations.check_drift must be a boolean")
+    return value
+
+
 class MigrationsConfig:
     """Configuration for migrations."""
 
@@ -688,6 +694,7 @@ class MigrationsConfig:
         recursive: bool = True,
         script_encoding: str = "utf-8",
         detect_encoding: bool = False,
+        check_drift: bool = False,
     ) -> None:
         """Initialize MigrationsConfig.
 
@@ -699,6 +706,7 @@ class MigrationsConfig:
                 explicit recursive)
             script_encoding: Encoding for reading migration script files
             detect_encoding: Detect migration script encoding before reading
+            check_drift: Require a schema drift check before migration
         """
         self.directory = directory
         self.directories = directories if directories is not None else []
@@ -706,6 +714,7 @@ class MigrationsConfig:
         self.recursive = recursive
         self.script_encoding = script_encoding
         self.detect_encoding = detect_encoding
+        self.check_drift = _check_drift_flag(check_drift)
 
     def get_directory_configs(self) -> List[DirectoryConfig]:
         """Get normalized list of DirectoryConfig objects."""
@@ -825,6 +834,9 @@ class DbliftConfig:
                 self.migrations.table = migrations.get("table", self.migrations.table)
                 self.migrations.script_encoding = migrations.get(
                     "script_encoding", self.migrations.script_encoding
+                )
+                self.migrations.check_drift = _check_drift_flag(
+                    migrations.get("check_drift", self.migrations.check_drift)
                 )
                 self.migrations.detect_encoding = migrations.get(
                     "detect_encoding", self.migrations.detect_encoding
@@ -1039,6 +1051,7 @@ class DbliftConfig:
                 recursive=migrations_recursive,
                 script_encoding=migrations_script_encoding,
                 detect_encoding=migrations_detect_encoding,
+                check_drift=migrations.get("check_drift", False),
             ),
             logging=LoggingConfig(level=log_level, file=log_file, directory=log_directory),
             baseline_version=data.get("baseline_version"),
@@ -1347,12 +1360,13 @@ class DbliftConfig:
         if placeholders:
             config["placeholders"] = placeholders
 
-        if args.get("migrations_dir"):
-            config["migrations"] = {"directory": args["migrations_dir"]}
-        if args.get("migrations_table"):
-            migrations = dict(config.get("migrations", {}))
-            migrations["table"] = args["migrations_table"]
-            config["migrations"] = migrations
+        for arg, key in (
+            ("migrations_dir", "directory"),
+            ("migrations_table", "table"),
+            ("check_drift", "check_drift"),
+        ):
+            if args.get(arg):
+                config.setdefault("migrations", {})[key] = args[arg]
 
         return config
 
@@ -1433,6 +1447,7 @@ class DbliftConfig:
                 "recursive": self.migrations.recursive,
                 "script_encoding": self.migrations.script_encoding,
                 "detect_encoding": self.migrations.detect_encoding,
+                "check_drift": self.migrations.check_drift,
             },
             "logging": {
                 "level": self.logging.level,

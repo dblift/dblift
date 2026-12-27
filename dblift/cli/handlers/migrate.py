@@ -62,6 +62,9 @@ def _handle_migrate(ctx: CliCommandContext) -> Tuple[bool, Any]:
 
         return run_json_guarded(ctx, "VALIDATE", _validate_call, _validate_result_to_dict)
 
+    # In a chain the first command built the shared config without migrate's flags.
+    if vars(ctx.args).get("check_drift"):
+        ctx.client.config.migrations.check_drift = True
     dry_run = bool(ctx.args.dry_run)
 
     def migrate_call() -> Any:

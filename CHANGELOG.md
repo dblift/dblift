@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Use `dblift migrate --check-drift` or set `migrations.check_drift: true` in
+  YAML to require a schema drift check before migration. A client without
+  support for this option refuses to migrate before opening the database.
+
 ### Changed
 
 - Flask's `dblift-migrate` now exits with an error when the migration fails.

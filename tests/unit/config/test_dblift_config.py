@@ -16,11 +16,38 @@ from dblift.config.dblift_config import (
     LoggingConfig,
     MigrationsConfig,
     extension_config_keys,
+    load_config,
     unrecognized_top_level_keys,
 )
 
 
 class TestDbliftConfig:
+    def test_drift_check_uses_selected_environment_and_survives_round_trip(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("DBLIFT_ENV", "prod")
+        path = tmp_path / "dblift.yaml"
+        path.write_text(
+            "database: {type: sqlite, path: app.db}\n"
+            "migrations: {check_drift: false}\n"
+            "environments:\n  prod:\n    migrations: {check_drift: true}\n"
+        )
+        config = load_config(str(path))
+        assert config.migrations.check_drift is True
+        assert DbliftConfig.from_dict(config.to_dict()).migrations.check_drift is True
+        config.merge({"migrations": {"check_drift": False}})
+        assert config.migrations.check_drift is False
+
+    @pytest.mark.parametrize("value", [1, None, "false", "true", "invalid"])
+    def test_migration_drift_check_requires_boolean(self, value):
+        with pytest.raises(ValueError, match="migrations.check_drift"):
+            DbliftConfig.from_dict(
+                {
+                    "database": {"type": "sqlite", "path": "app.db"},
+                    "migrations": {"check_drift": value},
+                }
+            )
+
     def test_from_dict_and_to_dict(self):
         d = {
             "database": {
