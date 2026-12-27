@@ -303,6 +303,13 @@ def _add_diff_and_target_options(
     )
     # Migrate specific options
     migrate_parser.add_argument(
+        "--check-drift",
+        action="store_true",
+        default=None,
+        help="Check the live schema against the stored snapshot before migration "
+        "(requires a client supporting schema drift checks)",
+    )
+    migrate_parser.add_argument(
         "--validate-only",
         action="store_true",
         help="Only validate migrations without applying them",

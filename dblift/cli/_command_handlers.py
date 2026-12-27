@@ -160,6 +160,8 @@ def _validate_migrate_options(cmd_args: Any, parser: Any) -> None:
     target_version, versions, exclude_versions, tags, exclude_tags = _extract_version_filters(
         cmd_args
     )
+    if vars(cmd_args).get("check_drift") and cmd_args.validate_only:
+        parser.error("Cannot specify both --check-drift and --validate-only")
     if target_version and versions:
         parser.error("Cannot specify both --target-version and --versions")
     if versions and exclude_versions:

@@ -92,3 +92,18 @@ def test_drift_check_support_does_not_replace_release_support(tmp_path, monkeypa
         assert not db_path.exists()
         monkeypatch.delenv("DBLIFT_RELEASE_DIR")
         assert client.migrate().success
+
+
+@pytest.mark.unit
+def test_environment_only_client_cannot_ignore_configured_drift_check(tmp_path):
+    class LegacyClient(DBLiftClient):
+        supports_drift_check = True
+
+    db_path = tmp_path / "app.db"
+    config = _config(tmp_path, db_path)
+    config.write_text(config.read_text() + "  check_drift: true\n")
+    with LegacyClient.from_config_file(str(config)) as client:
+        result = client.migrate()
+        assert not result.success
+        assert "migrations.check_drift" in result.error_message
+        assert not db_path.exists()
