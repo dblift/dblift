@@ -510,6 +510,7 @@ class SqlAlchemyProvider(NativeProvider, TransactionalProvider):
                 raise
 
             def verify_session() -> None:
+                """Reject a replaced session or a transaction that has ended."""
                 if (
                     self._connection is not conn
                     or conn.closed
@@ -524,6 +525,7 @@ class SqlAlchemyProvider(NativeProvider, TransactionalProvider):
                     raise RuntimeError("Lost the session or transaction")
 
             def guard() -> None:
+                """Confirm lock ownership on the original transaction before writing."""
                 check_lock()
                 verify_session()
 
