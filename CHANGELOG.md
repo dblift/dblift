@@ -9,18 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- When a client reports the outcome of a verified mark, `migrate --format json`
-  now includes `mark_status`. A dry run reports `dry_run`, a successful mark
-  reports `marked`, and a confirmed retry reports `already_marked`. A failure
-  after commit reports `committed` or `unknown` when confirmation was lost.
+### Changed
+
+### Fixed
+
+### Removed
+
+## [5.4.0] - 2026-12-27
+
+### Added
 
 - Use `dblift migrate --check-drift` or set `migrations.check_drift: true` in
   YAML to require a schema drift check before migration. A client without
   support for this option refuses to migrate before opening the database.
+- When a client reports the outcome of a verified mark, `migrate --format json`
+  includes `mark_status`. The values `dry_run`, `marked` and `already_marked`
+  distinguish a preview, a successful mark and a confirmed retry. A failed
+  request can report `committed` if the commit was acknowledged or `unknown`
+  if the outcome could not be confirmed.
 
 ### Changed
 
-- Flask's `dblift-migrate` now exits with an error when the migration fails.
 - When `DBLIFT_CHECK_DRIFT` is set, even to an empty string, `migrate` requires
   a client that enforces schema drift checks before applying migrations.
 - `DBLIFT_RELEASE_DIR` is reserved for verified migrations. When it is set,
@@ -28,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-### Removed
+- Flask's `dblift-migrate` now exits with an error when the migration fails.
 
 ## [5.3.0] - 2026-12-09
 
@@ -5922,7 +5931,8 @@ All additions are backward compatible (MINOR): two new modules, two new
 - Cross-platform distributions (Windows, Linux, macOS).
 - Modular provider architecture for easy database support extension.
 
-[Unreleased]: https://github.com/dblift/dblift/compare/v5.3.0...develop
+[Unreleased]: https://github.com/dblift/dblift/compare/v5.4.0...develop
+[5.4.0]: https://github.com/dblift/dblift/compare/v5.3.0...v5.4.0
 [5.3.0]: https://github.com/dblift/dblift/compare/v5.2.0...v5.3.0
 [5.2.0]: https://github.com/dblift/dblift/compare/v5.1.7...v5.2.0
 [5.1.7]: https://github.com/dblift/dblift/compare/v5.1.6...v5.1.7
