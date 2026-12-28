@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `dblift info` ignores failed or unconfirmed migrations when deciding whether a
   successful migration ran out of order.
+- `dblift info` reports whether a reapplied migration ran out of order based on
+  the versions that were still applied when it ran.
 
 ### Removed
 

@@ -11,7 +11,11 @@ from typing import Any, Dict, List, Optional, Set
 from dblift.core.logger import Log
 from dblift.core.migration._type_match import migration_type_name
 from dblift.core.migration.migration import VERSIONED_SCRIPT_TYPES, Migration
-from dblift.core.migration.state.rank_wins import effective_current_version, latest_successful_ranks
+from dblift.core.migration.state.rank_wins import (
+    effective_current_version,
+    installed_rank,
+    latest_successful_ranks,
+)
 from dblift.core.migration.version_utils import compare_versions as _compare_versions_shared
 from dblift.core.migration.version_utils import is_migration_success
 
@@ -45,14 +49,14 @@ class MigrationDataService:
         undone_versions = self._get_undone_versions(sorted_migrations)
         reapplied_versions = self._get_reapplied_versions(sorted_migrations)
         baseline_version = self._get_baseline_version(sorted_migrations)
-        out_of_order_migrations = self._detect_out_of_order_migrations(sorted_migrations)
+        out_of_order_attempt_ids = self._detect_out_of_order_migrations(sorted_migrations)
         current_version = self._get_current_version(sorted_migrations)
 
         return {
             "undone_versions": undone_versions,
             "reapplied_versions": reapplied_versions,
             "baseline_version": baseline_version,
-            "out_of_order_migrations": out_of_order_migrations,
+            "out_of_order_attempt_ids": out_of_order_attempt_ids,
             "current_version": current_version,
             "target_version": self.target_version,
         }
@@ -102,16 +106,16 @@ class MigrationDataService:
                 return str(migration.version)
         return None
 
-    def _detect_out_of_order_migrations(self, applied_migrations: List[Migration]) -> Set[str]:
+    def _detect_out_of_order_migrations(self, applied_migrations: List[Migration]) -> Set[int]:
         """Detect migrations that were applied out of order.
 
         Args:
             applied_migrations: List of applied migrations sorted by rank
 
         Returns:
-            Set of version strings that were applied out of order
+            Object IDs of the history rows applied out of order
         """
-        out_of_order = set()
+        out_of_order_attempt_ids: Set[int] = set()
         # Versions currently applied while walking the history, and the highest
         # of them. A successful undo removes its version, so a later re-run is
         # measured against what is still applied, not against a row undone in
@@ -151,7 +155,8 @@ class MigrationDataService:
                 ):
                     highest_version = version
                 elif _compare_versions_shared(version, highest_version) < 0:
-                    out_of_order.add(version)
+                    # Legacy ranks can be missing or shared by different rows.
+                    out_of_order_attempt_ids.add(id(migration))
 
                 applied_versions.add(version)
 
@@ -159,7 +164,7 @@ class MigrationDataService:
                 self.logger.debug(f"Could not parse version for out-of-order detection: {e}")
                 continue
 
-        return out_of_order
+        return out_of_order_attempt_ids
 
     def _sort_applied_migrations(self, applied_migrations: List[Migration]) -> List[Migration]:
         """Sort applied migrations by installed rank.
@@ -170,7 +175,7 @@ class MigrationDataService:
         Returns:
             List of migrations sorted by installed rank
         """
-        return sorted(applied_migrations, key=lambda m: getattr(m, "installed_rank", 0))
+        return sorted(applied_migrations, key=installed_rank)
 
     def _is_migration_successful(self, migration: Any) -> bool:
         """Check if a migration was successful.

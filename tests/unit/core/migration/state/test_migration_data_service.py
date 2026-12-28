@@ -178,7 +178,7 @@ class TestDetectOutOfOrderMigrations:
             make_migration(version="2", type="SQL", installed_rank=3),
         ]
         result = service._detect_out_of_order_migrations(migrations)
-        assert "2" in result
+        assert result == {id(migrations[2])}
 
     def test_skips_non_sql(self, service):
         migrations = [
@@ -195,7 +195,7 @@ class TestDetectOutOfOrderMigrations:
             make_migration(version="1_2", type="SQL", installed_rank=3),
         ]
         result = service._detect_out_of_order_migrations(migrations)
-        assert "1_2" in result
+        assert result == {id(migrations[2])}
 
     def test_reapplying_after_an_undo_is_in_order(self, service):
         # undo back to 1, then migrate again: 2 and 3 follow nothing higher
@@ -218,7 +218,10 @@ class TestDetectOutOfOrderMigrations:
             make_migration(version="2", type="UNDO_SQL", installed_rank=4),
             make_migration(version="2", type="SQL", installed_rank=5),
         ]
-        assert service._detect_out_of_order_migrations(migrations) == {"2"}
+        assert service._detect_out_of_order_migrations(migrations) == {
+            id(migrations[2]),
+            id(migrations[4]),
+        }
 
     def test_failed_undo_keeps_the_version_applied(self, service):
         migrations = [
@@ -227,7 +230,7 @@ class TestDetectOutOfOrderMigrations:
             make_migration(version="3", type="UNDO_SQL", success=False, installed_rank=3),
             make_migration(version="2", type="SQL", installed_rank=4),
         ]
-        assert service._detect_out_of_order_migrations(migrations) == {"2"}
+        assert service._detect_out_of_order_migrations(migrations) == {id(migrations[3])}
 
 
 # ---------- _sort_applied_migrations ----------
@@ -241,6 +244,16 @@ class TestSortAppliedMigrations:
         m3 = make_migration(version="3", installed_rank=2)
         result = service._sort_applied_migrations([m1, m2, m3])
         assert [m.installed_rank for m in result] == [1, 2, 3]
+
+    def test_missing_and_zero_rank_keep_history_order(self, service):
+        ranked = make_migration(installed_rank=2)
+        unranked = make_migration(installed_rank=None)
+        zero_rank = make_migration(installed_rank=0)
+        assert service._sort_applied_migrations([ranked, unranked, zero_rank]) == [
+            unranked,
+            zero_rank,
+            ranked,
+        ]
 
 
 # ---------- _get_current_version ----------
@@ -288,7 +301,7 @@ class TestBuildAnalysisContext:
             "undone_versions",
             "reapplied_versions",
             "baseline_version",
-            "out_of_order_migrations",
+            "out_of_order_attempt_ids",
             "current_version",
             "target_version",
         }
