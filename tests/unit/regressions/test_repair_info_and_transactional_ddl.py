@@ -157,6 +157,47 @@ class TestInfoCommandRegressions:
             client.close()
             engine.dispose()
 
+    @pytest.mark.parametrize(
+        ("earlier_success", "expected_status", "expected_current_version"),
+        [(0, "SUCCESS", "42"), (None, "SUCCESS", "42"), (1, "OUT OF ORDER", "43")],
+    )
+    def test_info_only_counts_successful_rows_for_order(
+        self, tmp_path, earlier_success, expected_status, expected_current_version
+    ):
+        import sqlite3
+        from contextlib import closing
+
+        from dblift.api import DBLiftClient
+        from dblift.config import DbliftConfig
+
+        database = tmp_path / "app.db"
+        scripts = tmp_path / "migrations"
+        scripts.mkdir()
+        (scripts / "V42__create_t.sql").write_text("CREATE TABLE t (id INTEGER);")
+        config = DbliftConfig.from_dict(
+            {"database": {"type": "sqlite", "path": str(database), "schema": "main"}}
+        )
+        with DBLiftClient.from_config(config, migrations_dir=str(scripts)) as client:
+            result = client.migrate()
+            assert result.success, result.error_message
+
+        with closing(sqlite3.connect(database)) as connection, connection:
+            connection.execute(
+                "UPDATE dblift_schema_history SET installed_rank = 2 WHERE version = '42'"
+            )
+            connection.execute(
+                """INSERT INTO dblift_schema_history
+                   (installed_rank, version, description, type, script, success)
+                   VALUES (1, '43', 'prior', 'SQL', 'V43__prior.sql', ?)""",
+                (earlier_success,),
+            )
+
+        with DBLiftClient.from_config(config, migrations_dir=str(scripts)) as client:
+            info = client.info()
+        assert info.success, info.error_message
+        assert info.current_schema_version == expected_current_version
+        assert next(row for row in info.migrations if row.version == "42").status == expected_status
+
     def test_status_applied_maps_to_success(self):
         """Status 'APPLIED' must be normalized to 'SUCCESS'."""
         from dblift.core.migration.commands.info_command import normalize_migration_info_status

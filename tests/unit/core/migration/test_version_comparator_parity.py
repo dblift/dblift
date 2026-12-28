@@ -45,7 +45,9 @@ def _data_service() -> MigrationDataService:
 
 
 def _applied(version: str) -> SimpleNamespace:
-    return SimpleNamespace(version=version, type="SQL", script_name=f"V{version}__x.sql")
+    return SimpleNamespace(
+        version=version, type="SQL", script_name=f"V{version}__x.sql", success=True
+    )
 
 
 @pytest.mark.unit

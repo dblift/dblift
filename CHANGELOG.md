@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `dblift info` ignores failed or unconfirmed migrations when deciding whether a
+  successful migration ran out of order.
+
 ### Removed
 
 ## [5.4.0] - 2026-12-27
