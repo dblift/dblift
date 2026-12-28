@@ -43,7 +43,7 @@ class MigrationStateService:
 
         # Get context data
         undone_versions = context.get("undone_versions", set())
-        out_of_order_migrations = context.get("out_of_order_migrations", set())
+        out_of_order_attempt_ids = context.get("out_of_order_attempt_ids", set())
         repeatable_checksums = context.get("repeatable_checksums", {})
         reapplied_versions = context.get("reapplied_versions", set())
         current_version = context.get("current_version")
@@ -86,7 +86,7 @@ class MigrationStateService:
                 return MigrationDisplayState.UNDONE
 
             # Check for out-of-order migrations
-            if version in out_of_order_migrations:
+            if id(migration) in out_of_order_attempt_ids:
                 return MigrationDisplayState.OUT_OF_ORDER
 
             # Check for repeatable migrations

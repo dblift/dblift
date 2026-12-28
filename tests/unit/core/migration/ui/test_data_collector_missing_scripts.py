@@ -40,7 +40,7 @@ def _build_state(applied_migrations, current_version=None, undone_versions=None)
     """
     context = {
         "undone_versions": set(undone_versions or []),
-        "out_of_order_migrations": set(),
+        "out_of_order_attempt_ids": set(),
         "repeatable_checksums": {},
         "reapplied_versions": set(),
         "current_version": current_version,

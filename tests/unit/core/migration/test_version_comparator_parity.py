@@ -95,14 +95,16 @@ class TestOutOfOrderDetectionUsesSharedComparator:
 
     def test_detects_numeric_regression(self):
         service = _data_service()
-        found = service._detect_out_of_order_migrations([_applied("2"), _applied("1")])
-        assert found == {"1"}
+        lower = _applied("1")
+        found = service._detect_out_of_order_migrations([_applied("2"), lower])
+        assert found == {id(lower)}
 
     def test_detects_letter_version_regression(self):
         """``VB`` then ``VA`` is out of order; int-parsing scored both as 0."""
         service = _data_service()
-        found = service._detect_out_of_order_migrations([_applied("B"), _applied("A")])
-        assert found == {"A"}
+        lower = _applied("A")
+        found = service._detect_out_of_order_migrations([_applied("B"), lower])
+        assert found == {id(lower)}
 
     def test_in_order_letter_versions_are_clean(self):
         service = _data_service()

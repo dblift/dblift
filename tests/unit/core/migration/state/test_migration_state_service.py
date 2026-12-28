@@ -141,7 +141,7 @@ class TestMigrationStateService:
         migration.type = "SQL"
         migration.version = "1.0.0"
         migration.resolved = True
-        context = {"out_of_order_migrations": {"1.0.0"}}
+        context = {"out_of_order_attempt_ids": {id(migration)}}
         result = service.determine_state(migration, context)
         assert result == MigrationDisplayState.OUT_OF_ORDER
 
