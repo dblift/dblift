@@ -126,15 +126,17 @@ class MigrationDataService:
                 continue
 
             try:
+                if not self._is_migration_successful(migration):
+                    continue
+
                 if migration_type == "UNDO_SQL":
-                    if self._is_migration_successful(migration):
-                        applied_versions.discard(version)
-                        if version == highest_version:
-                            highest_version = (
-                                max(applied_versions, key=cmp_to_key(_compare_versions_shared))
-                                if applied_versions
-                                else None
-                            )
+                    applied_versions.discard(version)
+                    if version == highest_version:
+                        highest_version = (
+                            max(applied_versions, key=cmp_to_key(_compare_versions_shared))
+                            if applied_versions
+                            else None
+                        )
                     continue
 
                 if migration_type not in VERSIONED_SCRIPT_TYPES:
