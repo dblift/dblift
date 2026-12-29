@@ -18,7 +18,10 @@ Keys are ``<path relative to the root>::<qualified name>``, for example
 ``core/sql_parser/sqlglot_statement_facts.py::read_statement_facts``. The qualified name joins
 the enclosing class and function names with dots: ``Class.method``, ``outer.inner``,
 ``Outer.Inner.method``, ``factory.Local.method``. Exit 0 when every function respects its limit,
-1 on any violation, 2 when the root or the baseline cannot be read.
+1 on any violation, 2 when the root or a baseline cannot be read.
+
+With ``--base-baseline``, the ceiling and existing exception scores may only decrease.
+A removed exception permits one new entry at the same score for a move or rename.
 
 Running
 =======
@@ -35,6 +38,7 @@ import argparse
 import ast
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Optional, Tuple, Union
 
@@ -140,12 +144,38 @@ def check(measured: Measured, ceiling: int, exceptions: Dict[str, int]) -> List[
     return unlisted + listed
 
 
+def _check_baseline_change(
+    ceiling: int, exceptions: Dict[str, int], base_ceiling: int, base_exceptions: Dict[str, int]
+) -> List[str]:
+    """Return baseline increases; reviewers verify the identity of moved functions."""
+    problems = []
+    if ceiling > base_ceiling:
+        problems.append(f"Ceiling increased from {base_ceiling} to {ceiling}.")
+
+    removed_scores = Counter(
+        score for key, score in base_exceptions.items() if key not in exceptions
+    )
+    for key, score in sorted(exceptions.items()):
+        if key in base_exceptions:
+            base_score = base_exceptions[key]
+            if score > base_score:
+                problems.append(f"{key}: exception increased from {base_score} to {score}.")
+        elif removed_scores[score]:
+            removed_scores[score] -= 1
+        else:
+            problems.append(
+                f"{key}: new exception at {score} without a removed entry at that score."
+            )
+    return problems
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Run the gate and return the process exit code."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--baseline", default=DEFAULT_BASELINE)
+    parser.add_argument("--base-baseline", help="compare against the pull request's base baseline")
     parser.add_argument("root", nargs="?", default=DEFAULT_ROOT)
     args = parser.parse_args(argv)
 
@@ -155,11 +185,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     try:
         ceiling, exceptions = _load_baseline(args.baseline)
+        problems = []
+        if args.base_baseline is not None:
+            problems = _check_baseline_change(
+                ceiling, exceptions, *_load_baseline(args.base_baseline)
+            )
     except ValueError as error:
         print(f"FAIL: {error}")
         return 2
     measured = measure(root)
-    problems = check(measured, ceiling, exceptions)
+    problems.extend(check(measured, ceiling, exceptions))
     if problems:
         print(f"FAIL: complexity ceiling ({ceiling}) broken:")
         print("\n".join(f"  {problem}" for problem in problems))

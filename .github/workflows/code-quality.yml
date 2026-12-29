@@ -22,6 +22,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
@@ -60,7 +62,15 @@ jobs:
         run: python scripts/check_debt_ratchet.py
 
       - name: Per-function complexity ceiling
-        run: python scripts/check_complexity_ceiling.py
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            git show "${PR_BASE_SHA:?missing pull request base SHA}:.complexity-ceiling.json" > "$RUNNER_TEMP/complexity-base.json"
+            python scripts/check_complexity_ceiling.py --base-baseline "$RUNNER_TEMP/complexity-base.json"
+          else
+            python scripts/check_complexity_ceiling.py
+          fi
 
       - name: Check public OSS surface and the MCP stdio round trip
         run: |

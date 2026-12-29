@@ -62,6 +62,12 @@ It runs the same checks as CI. Line length is 100, and flake8 (including line le
 - Keep a pull request to one subject. Unrelated clean-ups belong in their own.
 - Say what you verified and how. If a claim is about how a database engine behaves, cite the vendor documentation or show the output.
 
+## Review of production changes
+
+Each touched production file must own one cohesive responsibility. Give shared logic one owner, reuse existing code, and keep execution flow easy to follow. Remove unnecessary scaffolding and preserve validation, security, data-loss protections, accessibility, and behavior outside the requested change.
+
+Use the PR template to record each file's responsibility and point to concrete examples of reuse, simplification, and preserved safeguards. Before merge, a human or independent agent who did not author the change must verify these claims against the diff and record the verdict, evidence, and any justified exceptions.
+
 ## Adding or changing engine behaviour
 
 Engine differences live in each engine's plugin under `dblift/db/plugins/`. A statement about what an engine does is a factual claim — back it with a test against that engine or a link to its documentation, because a wrong capability silently affects every engine that inherits from it.
@@ -86,12 +92,17 @@ SQLite history table, the `info --format json` keys or the exit codes change.
   snapshot in the same commit, next to the CHANGELOG entry that announces
   the removal.
 
-`scripts/check_debt_ratchet.py` fails when a structural-debt count grows. Fix
-the new occurrence rather than raising the cap; when your change lowers a
-count, lower the cap in `.debt-ratchet.json` in the same pull request.
+`scripts/check_debt_ratchet.py` checks structural-debt counts against the caps
+in `.debt-ratchet.json`. Never raise a cap. When the change lowers a count,
+lower the cap in the same pull request.
 
-`scripts/check_complexity_ceiling.py` fails when a function's cyclomatic
-complexity exceeds the ceiling in `.complexity-ceiling.json`. Split the
-function rather than listing it; when you simplify a listed hotspot, lower its
-entry to the new value, or remove it once it is at or under the ceiling. A
-renamed or moved function's entry moves to its new key at the same value.
+`scripts/check_complexity_ceiling.py` checks the per-function cyclomatic
+complexity ceiling of 20. Aim for 10 or less. Split new hotspots at a
+responsibility boundary to stay within the ceiling. The complexity ceiling and
+exception scores cannot increase against the PR base. When a listed function
+becomes simpler, lower its exception to the new score or remove it if the
+score is 20 or less.
+If a function moves or is renamed at the same score, move its exception
+one-for-one to the new key. CI measures counts and scores. The independent
+reviewer must verify from the diff that the entry still covers the same
+function.
