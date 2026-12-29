@@ -80,7 +80,6 @@ _MESSAGES: Dict[str, str] = {
     "statement-not-analysed": "this ALTER statement could not be analysed; review it by hand",
 }
 
-_TYPE_CHANGE = (exp.AlterColumn, exp.ModifyColumn)
 # Findings about one table's rows or its users: not reported for a table new in the delta.
 _TABLE_CODES = frozenset(
     {
@@ -466,10 +465,6 @@ def _targets(tree: Optional[exp.Expression]) -> FrozenSet[_TableKey]:
     return frozenset({table}) if table else frozenset()
 
 
-def _actions(tree: exp.Expression) -> List[exp.Expression]:
-    return list(tree.args.get("actions") or []) if isinstance(tree, exp.Alter) else []
-
-
 def _added_columns(action: exp.Expression) -> List[exp.ColumnDef]:
     if isinstance(action, exp.ColumnDef):
         return [action]
@@ -494,57 +489,47 @@ def _statement_codes(sql: str, tree: Optional[exp.Expression], *, pg_locks: bool
         )
     elif _RENAME_TABLE.match(sql):
         codes.append("rename-table")
-    if tree is None:
+    if not isinstance(tree, exp.Alter):
+        if pg_locks and _creates_nonconcurrent_index(tree):
+            codes.append("pg-index-not-concurrent")
         return codes
-    for action in _actions(tree):
+    for action in tree.args.get("actions") or ():
         if isinstance(action, exp.RenameColumn):
             codes.append("rename-column")
         elif isinstance(action, exp.AlterRename):
             codes.append("rename-table")
-        elif isinstance(action, _TYPE_CHANGE) and (
-            action.args.get("dtype") is not None or not isinstance(action, exp.AlterColumn)
-        ):
+        elif isinstance(action, exp.ModifyColumn):
             codes.append("alter-column-type")
-        if any(_adds_not_null_without_default(c) for c in _added_columns(action)):
-            codes.append("add-not-null-no-default")
-        if (
-            pg_locks
-            and isinstance(action, exp.AlterColumn)
-            and action.args.get("allow_null") is False
-        ):
-            codes.append("pg-set-not-null")
-        if (
+        elif isinstance(action, exp.AlterColumn):
+            if action.args.get("dtype") is not None:
+                codes.append("alter-column-type")
+            if pg_locks and action.args.get("allow_null") is False:
+                codes.append("pg-set-not-null")
+        elif (
             pg_locks
             and isinstance(action, exp.AddConstraint)
             and not tree.args.get("not_valid")
-            and (
-                action.find(exp.ForeignKey) is not None
-                or action.find(exp.CheckColumnConstraint) is not None
-            )
+            and action.find(exp.ForeignKey, exp.CheckColumnConstraint) is not None
         ):
             codes.append("pg-constraint-not-valid")
-    if (
-        pg_locks
-        and isinstance(tree, exp.Create)
+        elif any(_adds_not_null_without_default(c) for c in _added_columns(action)):
+            codes.append("add-not-null-no-default")
+    return codes
+
+
+def _creates_nonconcurrent_index(tree: Optional[exp.Expression]) -> bool:
+    return (
+        isinstance(tree, exp.Create)
         and str(tree.args.get("kind") or "").upper() == "INDEX"
         and not tree.args.get("concurrently")
-    ):
-        codes.append("pg-index-not-concurrent")
-    return codes
+    )
 
 
 def _locks_table(tree: Optional[exp.Expression]) -> bool:
     """True for a statement that takes a strong lock on a table."""
-    if tree is None:
-        return False
-    kind = str(tree.args.get("kind") or "").upper()
-    if isinstance(tree, exp.Alter):
-        return kind == "TABLE"
-    if isinstance(tree, exp.Create):
-        return kind == "INDEX" and not tree.args.get("concurrently")
-    if isinstance(tree, exp.Drop):
-        return kind == "TABLE"
-    return isinstance(tree, exp.TruncateTable)
+    if isinstance(tree, (exp.Alter, exp.Drop)):
+        return str(tree.args.get("kind") or "").upper() == "TABLE"
+    return isinstance(tree, exp.TruncateTable) or _creates_nonconcurrent_index(tree)
 
 
 def _created_table(tree: Optional[exp.Expression]) -> Optional[_TableKey]:

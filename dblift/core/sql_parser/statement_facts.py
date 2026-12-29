@@ -95,6 +95,7 @@ class StatementFacts:
     cte_writes: Tuple[DmlEffect, ...] = ()
     renamed_to: Optional[NamedObject] = None
     table_comment: Optional[str] = None
+    drops_column: Optional[bool] = None
 
     @property
     def rewrites_every_row(self) -> bool:

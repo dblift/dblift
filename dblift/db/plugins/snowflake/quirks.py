@@ -4,11 +4,24 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from dblift.core.sql_parser.lexical_engine import LexicalEngine
+from dblift.core.sql_parser.lexical_spec import LexicalSpec
 from dblift.core.sql_parser.statement_facts import SqlglotStatementFactsReader
 from dblift.db.base_quirks import BaseQuirks
+from dblift.db.plugins.snowflake.lexical_spec import SNOWFLAKE_SPEC
 
 if TYPE_CHECKING:
-    from dblift.core.sql_parser.lexical_spec import LexicalSpec
+    from sqlglot.dialects import Dialect
+
+
+class SnowflakeStatementFactsReader(SqlglotStatementFactsReader):
+    """Read Snowflake's ALTER variants with the rest of its existing grammar."""
+
+    def read_dialect(self) -> type[Dialect]:
+        """Load the optional Snowflake grammar when statement facts are read."""
+        from dblift.db.plugins.snowflake.alter_dialect import SnowflakeAlterDialect
+
+        return SnowflakeAlterDialect
 
 
 class SnowflakeQuirks(BaseQuirks):
@@ -20,7 +33,7 @@ class SnowflakeQuirks(BaseQuirks):
     uppercase_identifiers = True
     clean_strategy = "native"
     sqlglot_dialect = "snowflake"
-    statement_facts_class = SqlglotStatementFactsReader
+    statement_facts_class = SnowflakeStatementFactsReader
     default_schema_name = "PUBLIC"
     drop_supports_if_exists = True
     unquoted_identifier_case = "uppercase"
@@ -60,14 +73,10 @@ class SnowflakeQuirks(BaseQuirks):
 
     def lexical_spec(self) -> "LexicalSpec":
         """Rules shared by execution and SQL analysis."""
-        from dblift.db.plugins.snowflake.lexical_spec import SNOWFLAKE_SPEC
-
         return SNOWFLAKE_SPEC
 
     def blank_comments(self, sql: str) -> str:
         """Mask comments with the same scanner used for Snowflake execution."""
-        from dblift.core.sql_parser.lexical_engine import LexicalEngine
-
         return LexicalEngine(self.lexical_spec()).blank_comments(sql)
 
 

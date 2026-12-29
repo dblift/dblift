@@ -1,7 +1,7 @@
 """DuckDB statement facts projected through the shared lexical engine."""
 
 import re
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from dblift.core.sql_model.base import SqlObjectType
 from dblift.core.sql_parser.dialects.identifier_tokens import strip_identifier_quotes
@@ -12,6 +12,9 @@ from dblift.core.sql_parser.statement_facts import (
     StatementFacts,
 )
 from dblift.db.plugins.duckdb.parser.lexical_spec import DUCKDB_SPEC
+
+if TYPE_CHECKING:
+    from sqlglot.dialects import Dialect
 
 _IDENTIFIER = r'(?:"(?:[^"]|"")+"|[A-Za-z_][\w$]*)'
 # ``CREATE FUNCTION`` is DuckDB's alias of ``CREATE MACRO``: both define a macro named by the
@@ -119,6 +122,12 @@ def _null_table_comment(text: str) -> Optional[StatementFacts]:
 
 class DuckDBStatementFactsReader(SqlglotStatementFactsReader):
     """Keep DuckDB comment semantics authoritative before reading the AST."""
+
+    def read_dialect(self) -> type["Dialect"]:
+        """Load the optional DuckDB grammar when statement facts are read."""
+        from dblift.db.plugins.duckdb.parser.alter_dialect import DuckDBAlterDialect
+
+        return DuckDBAlterDialect
 
     def read(self, sql: str) -> StatementFacts:
         """Read engine-selected SQL with nested comments removed."""

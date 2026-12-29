@@ -30,6 +30,8 @@ def _codes(sql: str, dialect: str) -> list:
         ("mysql", "DROP TABLE users;", ["drop-table"]),
         ("mysql", "TRUNCATE users;", ["truncate"]),
         ("mysql", "ALTER TABLE users DROP COLUMN email;", ["drop-column"]),
+        ("mysql", "ALTER TABLE users DROP/* gap */COLUMN email;", ["drop-column"]),
+        ("sqlite", "ALTER TABLE users ADD label TEXT DEFAULT 'DROP COLUMN id';", []),
         ("mysql", "DELETE FROM users;", ["dml-no-where"]),
         ("mysql", "DELETE FROM users WHERE id = 1;", []),
         ("mysql", "ALTER TABLE users ADD COLUMN age INT NOT NULL;", ["add-not-null-no-default"]),
@@ -41,6 +43,9 @@ def _codes(sql: str, dialect: str) -> list:
         ("sqlserver", "ALTER TABLE users ALTER COLUMN age BIGINT;", ["alter-column-type"]),
         ("oracle", "ALTER TABLE users ADD (age NUMBER NOT NULL);", ["add-not-null-no-default"]),
         ("sqlite", "ALTER TABLE users RENAME COLUMN a TO b;", ["rename-column"]),
+        ("snowflake", "ALTER TABLE users DROP id;", ["drop-column"]),
+        ("snowflake", "ALTER TABLE users DROP IF EXISTS id;", ["drop-column"]),
+        ("snowflake", "ALTER TABLE users DROP CLUSTERING KEY;", []),
         (
             "snowflake",
             "ALTER TABLE users ALTER COLUMN age SET DATA TYPE NUMBER(38,0);",

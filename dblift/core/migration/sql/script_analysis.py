@@ -12,7 +12,7 @@ import logging
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from typing import Any, Dict, FrozenSet, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, FrozenSet, Iterator, List, Optional, Tuple
 
 from dblift.core.exceptions import (
     ParserError,
@@ -21,9 +21,12 @@ from dblift.core.exceptions import (
 )
 from dblift.core.sql_model.base import SqlObjectType
 from dblift.core.sql_parser.common.comment_stripping import strip_comments_preserving_quotes
+from dblift.core.sql_parser.lexical_spec import LexicalSpec
+from dblift.core.sql_parser.lexical_tokenizer import LexicalTokenizer
 from dblift.core.sql_parser.redaction import bare_words, mask_string_literals
 from dblift.core.sql_parser.statement_facts import DmlEffect, StatementFacts
 from dblift.core.sql_parser.statement_facts_parser import StatementFactsParser
+from dblift.core.sql_parser.tokens import Token, TokenType
 from dblift.db.dml_analysis import strip_leading_sql_comments
 from dblift.db.provider_registry import ProviderRegistry
 
@@ -31,7 +34,7 @@ DESTROYS = "destroys"
 CHANGES_ROWS = "changes_rows"
 SNIPPET = 120
 _FIRST_WORD = re.compile(r"^([A-Za-z]+)")
-_DROP_COLUMN = re.compile(r"\bDROP\s+COLUMN\b", re.IGNORECASE)
+_EXPLICIT_DROP_COLUMN = re.compile(r"\bDROP\s+COLUMN\b", re.IGNORECASE)
 _DROP_KEYWORD = re.compile(
     r"^\s*DROP\s+(TABLE|MATERIALIZED\s+VIEW(?!\s+LOG\b)|VIEW|SCHEMA|DATABASE(?!\s+LINK\b))\b",
     re.IGNORECASE,
@@ -286,6 +289,7 @@ def _analyse(text: str, dialect: str) -> ScriptAnalysis:
             _opaque_dialect(dialect) if facts.opaque else None,
             # a plugin without a sqlglot dialect has no second reader to name an unread target
             name_target=not (analysed.names_unread and quirks.sqlglot_dialect is None),
+            drops_column=_drops_column(facts, body, spec, quirks.statement_facts),
         )
         if caution is None and operation == "DROP":
             caution = _dependents_caution(analysed, dialect)
@@ -448,12 +452,64 @@ def _dependents_caution(stmt: AnalysedStatement, dialect: str) -> Optional[Cauti
     )
 
 
+def _drops_column(
+    facts: StatementFacts,
+    body: str,
+    spec: Optional[LexicalSpec],
+    read_facts: Callable[[str], StatementFacts],
+) -> bool:
+    if facts.drops_column:
+        return True
+    if facts.operation != "ALTER" or "DROP" not in body.upper():
+        return False
+    if spec is None:
+        return _EXPLICIT_DROP_COLUMN.search(body) is not None
+    try:
+        tokens = LexicalTokenizer(body, spec=spec, masking_view=True).tokenize()
+    except (UnsafeStatementSplitError, UnsupportedMetaCommandError):
+        return _EXPLICIT_DROP_COLUMN.search(body) is not None
+
+    table = facts.opaque and any(obj.type == SqlObjectType.TABLE for obj in facts.affected_objects)
+    candidates = []
+    for index, (group, end) in enumerate(_alter_action_groups(tokens)):
+        words = [token.text.upper() for token in group]
+        if "DROP" not in words:
+            continue
+        if ("DROP", "COLUMN") in zip(words, words[1:]):
+            return True
+        if not table:
+            continue
+        if index and words[0] == "DROP":
+            candidates.append(f"ALTER TABLE t {body[group[0].pos:end]}")
+        elif index == 0 and end is not None:
+            candidates.append(body[:end])
+    return any(read_facts(candidate).drops_column is True for candidate in candidates)
+
+
+def _alter_action_groups(tokens: List[Token]) -> Iterator[Tuple[List[Token], Optional[int]]]:
+    """Top-level token groups ending at an ALTER action's comma or the end of the statement."""
+    depth = 0
+    group: List[Token] = []
+    for token in tokens:
+        if token.type is TokenType.COMMENT:
+            continue
+        if depth == 0:
+            if token.text == ",":
+                yield group, token.pos
+                group = []
+            else:
+                group.append(token)
+        depth += int(token.text == "(") - int(token.text == ")")
+    yield group, None
+
+
 def _caution_for(
     stmt: AnalysedStatement,
     body: str,
     discards_rows: FrozenSet[str],
     opaque_dialect: Optional[str] = None,
     name_target: bool = True,
+    drops_column: bool = False,
 ) -> Optional[Caution]:
     op = stmt.operation
     if op == "TRUNCATE":
@@ -474,7 +530,7 @@ def _caution_for(
             f"DROP {held[0].type.replace('_', ' ')} discards {_names(held)} and its rows",
             code,
         )
-    if op == "ALTER" and _DROP_COLUMN.search(body):
+    if drops_column:
         return Caution(
             DESTROYS,
             stmt.index,
