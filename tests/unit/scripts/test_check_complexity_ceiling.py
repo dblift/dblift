@@ -53,6 +53,52 @@ def _run(tmp_path: Path, source: str, exceptions: dict, ceiling: int = 20) -> in
     return script.main(["--baseline", str(_baseline(tmp_path, exceptions, ceiling)), str(root)])
 
 
+@pytest.mark.parametrize(
+    ("ceiling", "base_scores", "scores", "message"),
+    [
+        pytest.param(21, {}, {}, "increased from 20 to 21", id="raise-ceiling"),
+        pytest.param(20, {"hot": 21}, {"hot": 22}, "increased from 21 to 22", id="grow"),
+        pytest.param(20, {}, {"hot": 21}, "new exception", id="add"),
+        pytest.param(20, {"old": 21}, {"hot": 21}, "respected", id="move"),
+        pytest.param(20, {"old": 22}, {"hot": 21}, "new exception", id="different-score-move"),
+        pytest.param(20, {"old": 21}, {"hot": 21, "other": 21}, "new exception", id="reuse-move"),
+        pytest.param(20, {"hot": 22}, {"hot": 21}, "respected", id="shrink"),
+        pytest.param(19, {"hot": 21}, {}, "respected", id="tighten-and-remove"),
+    ],
+)
+def test_base_baseline_ratchet(
+    tmp_path: Path, capsys, ceiling, base_scores, scores, message
+) -> None:
+    script = _load_script()
+    source = _branchy("plain", ceiling - 1) + "\n".join(
+        _branchy(name, score - 1) for name, score in scores.items()
+    )
+    root = _tree(tmp_path, source)
+    baseline = _baseline(
+        tmp_path, {f"mod.py::{name}": score for name, score in scores.items()}, ceiling
+    )
+    base_dir = tmp_path / "base"
+    base_dir.mkdir()
+    base = _baseline(base_dir, {f"mod.py::{name}": score for name, score in base_scores.items()})
+    args = ["--baseline", str(baseline), str(root)]
+
+    assert script.main(args) == 0
+    capsys.readouterr()
+    assert script.main([*args, "--base-baseline", str(base)]) == (
+        0 if message == "respected" else 1
+    )
+    assert message in capsys.readouterr().out
+
+
+def test_missing_base_baseline_exits_2(tmp_path: Path, capsys) -> None:
+    script = _load_script()
+    root = _tree(tmp_path, _branchy("plain", 19))
+    baseline = _baseline(tmp_path, {})
+    base = tmp_path / "absent.json"
+    assert script.main(["--baseline", str(baseline), str(root), "--base-baseline", str(base)]) == 2
+    assert f"cannot read baseline {base}" in capsys.readouterr().out
+
+
 def test_measure_names_functions_methods_and_closures(tmp_path: Path) -> None:
     source = (
         _branchy("top", 3)
