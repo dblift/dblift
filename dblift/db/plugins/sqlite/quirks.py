@@ -4,12 +4,25 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dblift.core.sql_parser.lexical_engine import LexicalEngine
+from dblift.core.sql_parser.lexical_spec import LexicalSpec
 from dblift.core.sql_parser.statement_facts import SqlglotStatementFactsReader
 from dblift.db.base_quirks import BaseQuirks
 from dblift.db.dml_analysis import DmlMutation
+from dblift.db.plugins.sqlite.parser.lexical_spec import SQLITE_SPEC
 
 if TYPE_CHECKING:
-    from dblift.core.sql_parser.lexical_spec import LexicalSpec
+    from sqlglot.dialects import Dialect
+
+
+class SQLiteStatementFactsReader(SqlglotStatementFactsReader):
+    """Read SQLite's ALTER variants with the rest of its existing grammar."""
+
+    def read_dialect(self) -> type[Dialect]:
+        """Load the optional SQLite grammar when statement facts are read."""
+        from dblift.db.plugins.sqlite.parser.alter_dialect import SQLiteAlterDialect
+
+        return SQLiteAlterDialect
 
 
 class SqliteQuirks(BaseQuirks):
@@ -29,7 +42,7 @@ class SqliteQuirks(BaseQuirks):
     uppercase_identifiers = False
     clean_strategy = "native"
     sqlglot_dialect = "sqlite"
-    statement_facts_class = SqlglotStatementFactsReader
+    statement_facts_class = SQLiteStatementFactsReader
     default_schema_name = "main"
     boolean_false_literal = "0"
     drop_supports_if_exists = True  # supported since SQLite 3.3.0 (2006)
@@ -66,14 +79,10 @@ class SqliteQuirks(BaseQuirks):
 
     def blank_comments(self, sql: str) -> str:
         """The statement with its comments blanked by the SQLite scanner."""
-        from dblift.core.sql_parser.lexical_engine import LexicalEngine
-
         return LexicalEngine(self.lexical_spec()).blank_comments(sql)
 
     def lexical_spec(self) -> "LexicalSpec":
         """The SQLite script rules used by execution, analysis and masking."""
-        from dblift.db.plugins.sqlite.parser.lexical_spec import SQLITE_SPEC
-
         return SQLITE_SPEC
 
     def __init__(self, dialect_name: str = "sqlite") -> None:

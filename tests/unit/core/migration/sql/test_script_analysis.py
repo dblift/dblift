@@ -22,6 +22,8 @@ from dblift.core.migration.sql.script_analysis import (
     dialect_of,
     operation_of,
 )
+from dblift.core.sql_parser.statement_facts import StatementFacts
+from dblift.db.provider_registry import ProviderRegistry
 
 pytestmark = pytest.mark.unit
 
@@ -335,6 +337,48 @@ def test_each_caution_names_its_rule_code(sql, code):
     analysis = analyse_script(sql, "postgresql")
 
     assert [c.code for c in analysis.cautions] == [code]
+
+
+@pytest.mark.parametrize(
+    "dialect, action, drops",
+    [
+        ("postgresql", "DROP/* gap */COLUMN id", True),
+        ("postgresql", "DROP id", True),
+        ("postgresql", "ADD COLUMN n INT, DROP id", True),
+        ("postgresql", "DROP id, ADD COLUMN n INT", True),
+        ("postgresql", "ADD COLUMN label TEXT DEFAULT 'drop column id'", False),
+        ("postgresql", "ADD COLUMN n INT /* drop column id */", False),
+        ("postgresql", 'ADD COLUMN "drop column id" INT', False),
+        ("postgresql", "DROP CONSTRAINT old_key", False),
+        ("postgresql", "ALTER COLUMN id DROP DEFAULT", False),
+        ("sqlite", 'DROP "retired value"', True),
+        ("duckdb", "DROP id", True),
+        ("db2", "DROP/* gap */COLUMN id", True),
+        ("db2", 'ADD "DROP COLUMN id" INT', False),
+        ("db2", "ADD label VARCHAR(80) DEFAULT 'DROP COLUMN id'", False),
+        ("postgresql", "ADD CONSTRAINT pk PRIMARY KEY (n), DROP id", True),
+        ("postgresql", "DROP/* gap */COLUMN id, VALIDATE CONSTRAINT old_key", True),
+        ("postgresql", "DROP id, VALIDATE CONSTRAINT old_key", True),
+        ("postgresql", "VALIDATE CONSTRAINT old_key, DROP id", True),
+        ("postgresql", "VALIDATE CONSTRAINT old_key, ALTER COLUMN id DROP DEFAULT", False),
+    ],
+)
+def test_column_loss_follows_alter_actions(dialect, action, drops):
+    analysis = analyse_script(f"ALTER TABLE ledger {action};", dialect)
+
+    assert not analysis.errors
+    assert [c.code for c in analysis.cautions] == (["drop-column"] if drops else [])
+
+
+def test_explicit_column_loss_with_a_reader_that_reports_only_the_alter_operation(monkeypatch):
+    quirks = ProviderRegistry.get_quirks("postgresql")
+    read = MagicMock(return_value=StatementFacts("ALTER", "DDL"))
+    monkeypatch.setattr(quirks, "statement_facts", read)
+
+    analysis = analyse_script("ALTER TABLE ledger DROP/* gap */COLUMN id;", "postgresql")
+
+    assert [c.code for c in analysis.cautions] == ["drop-column"]
+    read.assert_called_once()
 
 
 def test_statement_keeps_its_full_sql_but_does_not_serialise_it():

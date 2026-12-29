@@ -12,6 +12,7 @@ from typing import AbstractSet, Callable, Optional, Tuple, TypeVar, Union
 from sqlglot import exp, parse_one
 from sqlglot.dialects import Dialect
 from sqlglot.errors import ParseError, TokenError
+from sqlglot.optimizer.scope import traverse_scope
 from sqlglot.tokens import Token, TokenType
 
 from dblift.core.sql_model.base import SqlObjectType
@@ -1466,8 +1467,6 @@ def _opaque_cte_identity(
 
 def _merge_referenced(node: exp.Merge, upper: bool = False) -> Tuple[NamedObject, ...]:
     """Resolve MERGE sources in their own scopes, excluding CTE aliases."""
-    from sqlglot.optimizer.scope import traverse_scope
-
     found: list[NamedObject] = []
     for scope in traverse_scope(node):
         for source in scope.sources.values():
@@ -1570,8 +1569,6 @@ def _merge_when_events(when: exp.Expression) -> Optional[frozenset[str]]:
 def _postgres_merge_references(node: exp.Merge, dialect: Dialect) -> Optional[list[NamedObject]]:
     """The tables a MERGE reads, as written; ``None`` when a scope is a table function or a table
     lies outside every scope."""
-    from sqlglot.optimizer.scope import traverse_scope
-
     # Scope lookup folds unquoted PostgreSQL identifiers, but facts keep the written names.
     scoped = node.copy()
     originals = {
@@ -1631,8 +1628,6 @@ def _postgres_merge_facts(node: exp.Merge) -> Optional[StatementFacts]:
 
 def _copy_query_referenced(query: exp.Subquery, sql: str) -> Optional[Tuple[NamedObject, ...]]:
     """Resolve query export sources, refusing table functions rather than omitting them."""
-    from sqlglot.optimizer.scope import traverse_scope
-
     query = query.copy()
     original_names = {
         id(table): _named(table, SqlObjectType.TABLE, "referenced")
@@ -4078,6 +4073,12 @@ def _mysql_drop_index_facts(
     return StatementFacts("DROP", "DDL", dropped_objects, indexed_table=indexed_table)
 
 
+def _alter_drops_column(kind: str, actions: list[exp.Expr]) -> bool:
+    return kind in {"TABLE", "FOREIGN TABLE"} and any(
+        isinstance(action, exp.Drop) and action.kind == "COLUMN" for action in actions
+    )
+
+
 def _alter_facts(ast: exp.Expr, sql: str, dialect: str) -> Optional[StatementFacts]:
     """Facts of an ``ALTER`` statement."""
     if not isinstance(ast, exp.Alter):
@@ -4091,27 +4092,33 @@ def _alter_facts(ast: exp.Expr, sql: str, dialect: str) -> Optional[StatementFac
         and action.find(exp.PrimaryKey, exp.UniqueColumnConstraint, exp.ForeignKey) is not None
         for action in actions
     ):
-        return _alter_with_added_keys(ast, sql, dialect, actions, identity)
-    if any(
+        facts = _alter_with_added_keys(ast, sql, dialect, actions, identity)
+    elif any(
         isinstance(action, exp.ColumnDef) and _unread_column_definition(action)
         for action in actions
     ):
-        return _head_facts(
+        facts = _head_facts(
             sql,
             f"{dialect} ALTER actions are not fully represented",
             dialect=dialect,
             parsed=True,
         )
-    renamed_to, diagnostic = None, None
-    if (
-        dialect == "postgres"  # lint: allow-dialect-string: PostgreSQL table rename
-        and kind == "TABLE"
-        and identity
-        and len(actions) == 1
-        and isinstance(actions[0], exp.AlterRename)
-    ):
-        renamed_to, diagnostic = _postgres_table_rename(ast, sql, identity, actions[0], dialect)
-    return _alter_statement_facts(ast, dialect, kind, identity, actions, renamed_to, diagnostic)
+    else:
+        renamed_to, diagnostic = None, None
+        if (
+            dialect == "postgres"  # lint: allow-dialect-string: PostgreSQL table rename
+            and kind == "TABLE"
+            and identity
+            and len(actions) == 1
+            and isinstance(actions[0], exp.AlterRename)
+        ):
+            renamed_to, diagnostic = _postgres_table_rename(ast, sql, identity, actions[0], dialect)
+        facts = _alter_statement_facts(
+            ast, dialect, kind, identity, actions, renamed_to, diagnostic
+        )
+    if _alter_drops_column(kind, actions):
+        return replace(facts, drops_column=True)
+    return facts
 
 
 def _postgres_table_rename(

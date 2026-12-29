@@ -56,7 +56,10 @@ def plain(value: Any, depth: int = 0) -> Any:
             for f in dataclasses.fields(value)
             if f.name not in unrecorded
             and (f.name not in {"cte_writes", "renamed_to"} or getattr(value, f.name))
-            and (f.name != "table_comment" or getattr(value, f.name) is not None)
+            and (
+                f.name not in {"table_comment", "drops_column"}
+                or getattr(value, f.name) is not None
+            )
         }
     if isinstance(value, enum.Enum):
         return value.name
