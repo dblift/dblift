@@ -93,8 +93,10 @@ SQLite history table, the `info --format json` keys or the exit codes change.
   the removal.
 
 `scripts/check_debt_ratchet.py` checks structural-debt counts against the caps
-in `.debt-ratchet.json`. Never raise a cap. When the change lowers a count,
-lower the cap in the same pull request.
+in `.debt-ratchet.json`. Lower a cap in the same change that lowers its count.
+Never raise a cap just to make CI pass. A narrow compatibility exception requires
+its measured delta and rationale in `_policy` in `.debt-ratchet.json` and
+independent review.
 
 `scripts/check_complexity_ceiling.py` checks the per-function cyclomatic
 complexity ceiling of 20. Aim for 10 or less. Split new hotspots at a
