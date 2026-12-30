@@ -34,6 +34,24 @@ def test_migrate_help_shows_sql_preview_without_applying_migrations(monkeypatch,
     assert "without applying migrations" in help_text or "applies nothing" in help_text
 
 
+def test_undo_help_shows_safe_rollback_example_before_options(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "80")
+    with pytest.raises(SystemExit) as exit_info:
+        create_parser().parse_args(["undo", "--help"])
+    assert exit_info.value.code == 0
+
+    example = "dblift undo --target-version 1 --dry-run --show-sql"
+    first_lines = capsys.readouterr().out.splitlines()[:20]
+    assert example in [line.strip() for line in first_lines]
+    guidance = " ".join(" ".join(first_lines).lower().split())
+    assert "target version" in guidance
+    assert "kept" in guidance or "retained" in guidance or "stays applied" in guidance
+    assert "global --dry-run" in guidance
+    assert "prevents execution" in guidance
+    assert "--show-sql alone" in guidance
+    assert "still" in guidance and "rollback" in guidance
+
+
 def test_root_help_preserves_extension_usage_and_commands_without_help_text(monkeypatch, capsys):
     def register_extension(parser):
         parser.usage = "%(prog)s --tenant NAME COMMAND"

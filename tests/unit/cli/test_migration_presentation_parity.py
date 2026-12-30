@@ -58,6 +58,7 @@ def _run(
     track_progress: bool = False,
     tty: tuple[bool, bool] | None = None,
     ci: bool = False,
+    setup_args: tuple[str, ...] = ("--db-url", "sqlite:///app.db", "--scripts", "migrations"),
 ) -> subprocess.CompletedProcess[str]:
     env = {key: value for key, value in os.environ.items() if not key.startswith("DBLIFT_")}
     env.pop("CI", None)
@@ -80,10 +81,7 @@ def _run(
         [
             sys.executable,
             *entry,
-            "--db-url",
-            "sqlite:///app.db",
-            "--scripts",
-            "migrations",
+            *setup_args,
             "--log-dir",
             str(project / "logs"),
             command,
@@ -371,6 +369,76 @@ def test_real_show_sql_and_undo_keep_one_completion_each(tmp_path: Path) -> None
     assert undone.stderr.count("Successfully undone migration V1__create_items.sql") == 1
     assert undone.stderr.count("DROP TABLE items") == 1
     assert not _table_exists(project)
+
+
+def test_undo_preview_retains_target_and_show_sql_alone_rolls_back(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    scripts = project / "migrations"
+    (scripts / "V2__create_extra.sql").write_text("CREATE TABLE extra (id INTEGER);\n")
+    (scripts / "U2__drop_extra.sql").write_text("DROP TABLE extra;\n")
+    assert _run(project, "migrate").returncode == 0
+
+    preview = _run(project, "undo", "--target-version", "1", "--dry-run", "--show-sql")
+    assert preview.returncode == 0, preview.stderr
+    assert "DROP TABLE extra" in preview.stdout + preview.stderr
+
+    with sqlite3.connect(project / "app.db") as database:
+        assert database.execute("SELECT * FROM extra").fetchall() == []
+
+    rollback = _run(project, "undo", "--target-version", "1", "--show-sql")
+    assert rollback.returncode == 0, rollback.stderr
+    assert "DROP TABLE extra" in rollback.stdout + rollback.stderr
+
+    with sqlite3.connect(project / "app.db") as database:
+        with pytest.raises(sqlite3.OperationalError, match="no such table: extra"):
+            database.execute("SELECT * FROM extra")
+    assert _table_exists(project)
+
+
+@pytest.mark.parametrize(
+    "tty, machine",
+    [((True, True), False), ((False, False), False), ((True, True), True)],
+    ids=["interactive", "redirected", "json"],
+)
+@pytest.mark.parametrize("case", ["missing-url", "default-directory", "explicit-directory"])
+def test_info_setup_errors_keep_existing_error_and_offer_interactive_help(
+    tmp_path: Path, tty: tuple[bool, bool], machine: bool, case: str
+) -> None:
+    options = ("--format", "json") if machine else ()
+    setup_args = () if case == "missing-url" else ("--db-url", "sqlite:///app.db")
+    if case == "explicit-directory":
+        setup_args += ("--scripts", "absent")
+
+    process = _run(tmp_path, "info", *options, tty=tty, setup_args=setup_args)
+    hints = ("DBLIFT_DB_URL", "database.url", "dblift.yaml")
+    if case == "missing-url":
+        assert process.returncode == 1
+        error = "Error: Database URL is required"
+        assert process.stdout == ""
+    elif case == "default-directory":
+        assert process.returncode == 1
+        message = "Info operation failed: Migration scripts directory not found: migrations"
+        error = f"ERROR: {message}"
+        hints = ("--scripts", "project directory")
+        if machine:
+            assert _payload(process)["error"] == message
+    else:
+        assert process.returncode == 2
+        error = "-c: error: Migration scripts directory not found: absent"
+        hints = ("--scripts", "project directory")
+        assert process.stdout == ""
+
+    stderr = re.sub(r"\x1b\[[0-9;]*m", "", process.stderr)
+    assert error in stderr.splitlines()
+    if tty == (True, True) and not machine:
+        for hint in hints:
+            assert hint in stderr.partition(error)[2]
+    else:
+        assert stderr.endswith(f"{error}\n")
+        if case == "missing-url":
+            assert process.stderr == f"{error}\n"
+        else:
+            assert "project directory" not in process.stderr
 
 
 def test_show_query_results_renders_one_table_without_show_sql(tmp_path: Path) -> None:
