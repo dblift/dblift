@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
 from dblift.core.logger import Log, NullLog
 from dblift.core.logger.console import get_stdout_console, rich_available
 from dblift.core.logger.log import ConsoleLog, FileLog, LogFormat, MultiLog
-from dblift.core.logger.results import OperationResult
+from dblift.core.logger.results import MigrateResult, OperationResult
 from dblift.core.migration.executor import execution_engine
 from dblift.core.migration.ui.migration_ui import MigrationUI
 from dblift.core.migration.ui.progress import ProgressSink, migration_progress
@@ -30,6 +30,7 @@ def _render_command_header_update(
     versions: Optional[str] = None,
     exclude_versions: Optional[str] = None,
     read_snapshot: Optional[MigrationReadSnapshot] = None,
+    compact: bool = False,
     **kwargs: Any,
 ) -> None:
     """Update command header with schema version and connection info after
@@ -72,7 +73,7 @@ def _render_command_header_update(
     if isinstance(context.log, NullLog):
         return
 
-    should_print_header = context._is_console_output()
+    should_print_header = not compact and context._is_console_output()
     if should_print_header:
         context._print_main_header_once()
 
@@ -110,7 +111,7 @@ def _render_command_header_update(
 
 
 def _render_command_completion(
-    context: "BaseCommand", command_name: str, result: OperationResult
+    context: "BaseCommand", command_name: str, result: OperationResult, *, compact: bool = False
 ) -> None:
     """Log command completion with status and execution time using uniform format.
 
@@ -148,11 +149,23 @@ def _render_command_completion(
         applied_scripts=applied_scripts,
     )
     if should_print_footer and not context._has_own_console_footer:
-        if rich_available():
+        if compact:
+            _print_compact_result(result)
+        elif rich_available():
             get_stdout_console().print(context._build_footer_panel(**footer_args))
         else:
             sys.stdout.write(context._format_command_footer(**footer_args) + "\n")
     context._log_text_block(context._format_command_footer(**footer_args))
+
+
+def _print_compact_result(result: OperationResult) -> None:
+    if not result.success:
+        sys.stderr.write(f"Failed: {result.error_message or 'command failed'}\n")
+    elif isinstance(result, MigrateResult):
+        if result.dry_run_count:
+            sys.stderr.write(f"{result.dry_run_count} migration(s) would be applied\n")
+        elif result.migrations_applied:
+            sys.stderr.write(f"Applied {len(result.migrations_applied)} migration(s)\n")
 
 
 def _format_execution_time(execution_time_ms: int) -> str:
@@ -283,17 +296,21 @@ def _footer_note(command_name: str, result: OperationResult) -> Optional[List[st
 class CommandPresentation:
     """Render through the existing command helpers, preserving subclass dispatch."""
 
+    def __init__(self, *, compact: bool = False) -> None:
+        """Use compact output only when selected by the interactive CLI."""
+        self.compact = compact
+
     def present_command_start(
         self, context: "BaseCommand", command: str, **parameters: Any
     ) -> None:
         """Present the header after command preflight."""
-        _render_command_header_update(context, command, **parameters)
+        _render_command_header_update(context, command, compact=self.compact, **parameters)
 
     def present_command_result(
         self, context: "BaseCommand", command: str, result: OperationResult
     ) -> None:
         """Present the completed command with its post-operation schema version."""
-        _render_command_completion(context, command, result)
+        _render_command_completion(context, command, result, compact=self.compact)
 
     def present_query_result(
         self, engine: "ExecutionEngine", columns: List[str], rows: List[List[Any]]
@@ -313,6 +330,8 @@ class CommandPresentation:
         ui = context.migration_ui
         if ui is None:
             ui = MigrationUI(context.log)
+        if self.compact:
+            parameters["compact"] = True
         ui.display_migration_info(**parameters)
 
     @contextmanager

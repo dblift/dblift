@@ -1,13 +1,91 @@
 """Compose CLI presentation without making library operations depend on the CLI."""
 
+import os
+import re
+import sys
+from argparse import Namespace
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Iterator
 
+from dblift.cli._output import CommandOutput
+from dblift.config.dblift_config import DbliftConfig
 from dblift.core.migration.ui.command_presentation import CommandPresentation
 
 
+def start_interactive_output(
+    commands: list[str],
+    args: Namespace,
+    config: DbliftConfig,
+    output: CommandOutput,
+    *,
+    licensed_banner: bool,
+) -> bool:
+    """Identify a single, unfiltered human operation on an interactive terminal."""
+    if commands not in (["info"], ["migrate"]) or output.is_machine_format:
+        return False
+    if not (sys.stdout.isatty() and sys.stderr.isatty()) or "CI" in os.environ:
+        return False
+    detailed_options = (
+        "quiet",
+        "no_progress",
+        "log_level",
+        "log_format",
+        "validate_only",
+        "mark_as_executed",
+        "target_version",
+        "versions",
+        "exclude_versions",
+        "tags",
+        "exclude_tags",
+    )
+    if any(vars(args).get(option) for option in detailed_options):
+        return False
+    if config.log_level or str(config.logging.level).lower() != "info":
+        return False
+
+    target = _target_label(config)
+    if not target:
+        return False
+    mode = "INFO" if commands == ["info"] else "DRY RUN" if args.dry_run else "MIGRATE"
+    # A clean migrate has one status event. Join it to its target without buffering any output.
+    end = " — " if mode == "MIGRATE" and not licensed_banner else "\n"
+    sys.stderr.write(f"{mode} · {target}{end}")
+    sys.stderr.flush()
+    return True
+
+
+def _target_label(config: DbliftConfig) -> str:
+    db = config.database
+    fields = db.to_safe_dict()
+    if fields.get("path"):
+        location = Path(fields["path"])
+        target = str(
+            location.relative_to(Path.cwd()) if location.is_relative_to(Path.cwd()) else location
+        )
+    else:
+        name = (
+            fields.get("database")
+            or fields.get("database_name")
+            or fields.get("service_name")
+            or fields.get("sid")
+        )
+        host = fields.get("host") or fields.get("account")
+        if host and db.port:
+            host = f"{host}:{db.port}"
+        target = "/".join(str(part) for part in (host, name) if part)
+    # Opaque DSNs can contain credentials or connection options. Only display identifiers.
+    parts = [str(part) for part in (db.type, target, db.schema) if part]
+    if not target or any(
+        not re.fullmatch(r"[\w ./\\:-]+", part) or "://" in part for part in parts
+    ):
+        return ""
+    schema = f" (schema {db.schema})" if db.schema else ""
+    return f"{db.type} {target}{schema}"
+
+
 @contextmanager
-def command_presentation(client: object) -> Iterator[None]:
+def command_presentation(client: object, *, compact: bool = False) -> Iterator[None]:
     """Bind this operation's adapter and restore it on every return or exception."""
     engine = getattr(getattr(client, "executor", None), "execution_engine", None)
     if engine is None:
@@ -15,7 +93,7 @@ def command_presentation(client: object) -> Iterator[None]:
         return
     previous = vars(engine).get("_presentation")
     was_bound = "_presentation" in vars(engine)
-    engine._presentation = CommandPresentation()
+    engine._presentation = CommandPresentation(compact=compact)
     try:
         yield
     finally:

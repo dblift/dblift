@@ -39,6 +39,7 @@ from dblift.cli._parser_setup import create_parser, parse_with_selective_errors
 from dblift.cli.extensions import load_terminal_commands
 from dblift.cli.handlers._shared import ConfigOnlyClient, reported_exception_name
 from dblift.cli.premium_manifest import premium_root_flags_missing_from, render_upsell
+from dblift.cli.presentation import start_interactive_output
 from dblift.config.property_registry import PROPERTY_REGISTRY
 from dblift.core.exceptions import InvalidTargetVersionError
 from dblift.core.logger import LogFactory
@@ -784,6 +785,34 @@ def _close_client(client: Any, log: Any) -> None:
         log.debug(f"Error closing client: {e}")
 
 
+def _session_banner(ctx: _CliContext, command_output: CommandOutput, compact: bool) -> None:
+    """Emit the session banner once, retaining license information in interactive output."""
+    assert ctx.config is not None
+    from dblift.core.logger._formatters import TextFormatter
+
+    database_name = getattr(ctx.config.database, "database_name", None) or getattr(
+        ctx.config.database, "database", None
+    )
+    schema_name = getattr(ctx.config.database, "schema", None)
+    formatter = TextFormatter()
+    formatter.license_info = ctx.license_info
+    main_header = formatter.format_header(schema_name, database_name)
+
+    if main_header and (not compact or ctx.license_info):
+        command_output.banner(_render_main_header_panel(main_header))
+    # Always mark the header as printed so that _print_main_header_once()
+    # in base_command does not re-emit it (it also has no format awareness).
+    if main_header:
+        base_command._console_main_header_printed = True  # type: ignore[attr-defined]
+        for command in ctx.commands:
+            handler = _COMMAND_HANDLERS.get(command)
+            if handler is None:
+                continue
+            command_module = sys.modules.get(handler.__module__)
+            if command_module is not None:
+                command_module._console_main_header_printed = True  # type: ignore[attr-defined]
+
+
 def _dispatch_command(ctx: _CliContext, command_output: CommandOutput) -> int:
     """Phase 4: build full workflow context and run the command loop.
 
@@ -792,6 +821,9 @@ def _dispatch_command(ctx: _CliContext, command_output: CommandOutput) -> int:
     code is returned.
     """
     assert ctx.config is not None
+    compact = start_interactive_output(
+        ctx.commands, ctx.args, ctx.config, command_output, licensed_banner=bool(ctx.license_info)
+    )
     scripts_dir, additional_scripts_dirs, recursive, dir_recursive_map = (
         _resolve_scripts_directories(ctx.args, ctx.config, ctx.parser, ctx.commands)
     )
@@ -814,29 +846,7 @@ def _dispatch_command(ctx: _CliContext, command_output: CommandOutput) -> int:
 
     try:
         any_command_failed = False
-        from dblift.core.logger._formatters import TextFormatter
-
-        database_name = getattr(ctx.config.database, "database_name", None) or getattr(
-            ctx.config.database, "database", None
-        )
-        schema_name = getattr(ctx.config.database, "schema", None)
-        formatter = TextFormatter()
-        formatter.license_info = ctx.license_info
-        main_header = formatter.format_header(schema_name, database_name)
-
-        if main_header:
-            command_output.banner(_render_main_header_panel(main_header))
-        # Always mark the header as printed so that _print_main_header_once()
-        # in base_command does not re-emit it (it also has no format awareness).
-        if main_header:
-            base_command._console_main_header_printed = True  # type: ignore[attr-defined]
-            for command in ctx.commands:
-                handler = _COMMAND_HANDLERS.get(command)
-                if handler is None:
-                    continue
-                command_module = sys.modules.get(handler.__module__)
-                if command_module is not None:
-                    command_module._console_main_header_printed = True  # type: ignore[attr-defined]
+        _session_banner(ctx, command_output, compact)
 
         for cmd_index, command in enumerate(ctx.commands):
             if len(ctx.commands) > 1 and cmd_index > 0:
@@ -886,6 +896,7 @@ def _dispatch_command(ctx: _CliContext, command_output: CommandOutput) -> int:
                 recursive=recursive,
                 placeholders=placeholders,
                 dir_recursive_map=dir_recursive_map,
+                compact=compact,
             )
             if not success:
                 any_command_failed = True
