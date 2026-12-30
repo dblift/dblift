@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - CLI help shows how to inspect, preview, and apply migrations. `--dry-run` prevents execution, while `--show-sql` alone still runs migrations.
+- For simple local and supported server connections, interactive `info` and `migrate` show the target first, label dry runs and shorten no-op results.
 
 ### Fixed
 

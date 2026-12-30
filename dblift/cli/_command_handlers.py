@@ -101,6 +101,7 @@ def execute_single_command(
     recursive: bool,
     placeholders: Dict[str, Any],
     dir_recursive_map: Dict[Path, bool],
+    compact: bool = False,
 ) -> tuple[bool, Any]:
     """Execute a single command using the DBLift client."""
     handler = _COMMAND_HANDLERS.get(command)
@@ -121,7 +122,7 @@ def execute_single_command(
         license_tier=resolve_tier(args),
     )
     try:
-        with command_presentation(client):
+        with command_presentation(client, compact=compact):
             return handler(ctx)
     except CapabilityDeniedError as e:
         exit_license_required(e, log)

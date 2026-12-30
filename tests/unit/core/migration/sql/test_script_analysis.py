@@ -373,7 +373,7 @@ def test_column_loss_follows_alter_actions(dialect, action, drops):
 def test_explicit_column_loss_with_a_reader_that_reports_only_the_alter_operation(monkeypatch):
     quirks = ProviderRegistry.get_quirks("postgresql")
     read = MagicMock(return_value=StatementFacts("ALTER", "DDL"))
-    monkeypatch.setattr(quirks, "statement_facts", read)
+    monkeypatch.setattr(type(quirks), "statement_facts", read)
 
     analysis = analyse_script("ALTER TABLE ledger DROP/* gap */COLUMN id;", "postgresql")
 

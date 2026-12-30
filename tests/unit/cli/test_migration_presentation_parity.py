@@ -17,6 +17,15 @@ pytestmark = pytest.mark.unit
 
 _ROOT = Path(__file__).resolve().parents[3]
 
+_TERMINAL_PROBE = """
+import runpy
+import sys
+
+sys.stdout.isatty = lambda: {}
+sys.stderr.isatty = lambda: {}
+runpy.run_module('dblift.cli.main', run_name='__main__')
+"""
+
 _PROGRESS_PROBE = """
 import json
 import runpy
@@ -43,19 +52,34 @@ def _project(tmp_path: Path, sql: str = "CREATE TABLE items (id INTEGER PRIMARY 
 
 
 def _run(
-    project: Path, command: str, *options: str, track_progress: bool = False
+    project: Path,
+    command: str,
+    *options: str,
+    track_progress: bool = False,
+    tty: tuple[bool, bool] | None = None,
+    ci: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     env = {key: value for key, value in os.environ.items() if not key.startswith("DBLIFT_")}
+    env.pop("CI", None)
     env.update(
         PYTHONPATH=str(_ROOT),
         DBLIFT_DISABLE_CLI_EXTENSIONS="1",
         NO_COLOR="1",
         COLUMNS="120",
     )
+    if ci:
+        env["CI"] = "true"
+    entry = ["-m", "dblift.cli.main"]
+    if track_progress:
+        entry = ["-c", _PROGRESS_PROBE]
+    if tty is not None:
+        env["TERM"] = "xterm"
+        env["DBLIFT_NO_PROGRESS"] = "1"
+        entry = ["-c", _TERMINAL_PROBE.format(*tty)]
     return subprocess.run(
         [
             sys.executable,
-            *(["-c", _PROGRESS_PROBE] if track_progress else ["-m", "dblift.cli.main"]),
+            *entry,
             "--db-url",
             "sqlite:///app.db",
             "--scripts",
@@ -99,6 +123,153 @@ def _history_outcomes(project: Path) -> list[tuple[str, int]]:
         ).fetchall()
 
 
+def _opening(process: subprocess.CompletedProcess[str]) -> str:
+    return "\n".join(
+        process.stdout.strip().splitlines()[:5] + process.stderr.strip().splitlines()[:5]
+    )
+
+
+@pytest.mark.parametrize(
+    ("settings", "label"),
+    [
+        (
+            {"url": "postgresql://tester:dummy@staging.example/ledger"},
+            "postgresql staging.example/ledger",
+        ),
+        ({"url": "postgresql:///ledger", "host": "staging.example"}, ""),
+        ({"url": "postgresql://tester@db.example/ledger", "port": 6432}, ""),
+        ({"url": "postgresql://tester@db.example", "database": "staging"}, ""),
+        ({"url": "postgresql://tester:dummy@staging.example/ledger?host=prod.example"}, ""),
+        (
+            {
+                "url": "postgresql://tester:dummy@staging.example/ledger",
+                "options": {"host": "prod"},
+            },
+            "",
+        ),
+        ({"type": "sqlserver", "database": "ledger", "instance": "PROD"}, ""),
+        ({"type": "oracle", "database": "STAGING", "service_name": "PROD"}, ""),
+        (
+            {
+                "type": "cosmosdb",
+                "database": "STAGING",
+                "database_name": "PROD",
+                "account_key": "dummy",
+                "account_endpoint": "https://example.invalid",
+            },
+            "",
+        ),
+        ({"url": "duckdb:///prod.db", "path": "staging.db"}, ""),
+    ],
+)
+def test_interactive_target_requires_an_unambiguous_connection(settings, label):
+    from dblift.cli.presentation import _target_label
+    from dblift.config.database_config import BaseDatabaseConfig
+    from dblift.config.dblift_config import DbliftConfig
+
+    config = BaseDatabaseConfig.create(
+        {"host": "staging.example", "username": "tester", "password": "dummy", **settings}
+    )
+    assert _target_label(DbliftConfig(database=config)).split(" (schema ", 1)[0] == label
+
+
+def test_interactive_info_shows_target_and_pending_migration(tmp_path: Path) -> None:
+    process = _run(_project(tmp_path), "info", tty=(True, True))
+
+    assert process.returncode == 0, process.stderr
+    output = process.stdout + process.stderr
+    assert "DBLIFT COMMAND: INFO" not in output
+    assert "DBLIFT DATABASE MIGRATION LOG" not in output
+    assert "app.db" in _opening(process)
+    assert "create_items" in output
+    assert "pending" in output.lower()
+
+
+@pytest.mark.parametrize("show_sql", [False, True])
+def test_interactive_preview_respects_show_sql(tmp_path: Path, show_sql: bool) -> None:
+    project = _project(tmp_path)
+    flags = ("--show-sql",) if show_sql else ()
+
+    process = _run(project, "migrate", "--dry-run", *flags, tty=(True, True))
+
+    assert process.returncode == 0, process.stderr
+    output = process.stdout + process.stderr
+    assert "DBLIFT COMMAND: MIGRATE" not in output
+    assert "DBLIFT DATABASE MIGRATION LOG" not in output
+    first_lines = _opening(process)
+    assert "DRY RUN" in first_lines
+    assert "app.db" in first_lines
+    assert "would be applied" in output.lower()
+    assert ("CREATE TABLE items (id INTEGER PRIMARY KEY)" in output) == show_sql
+    assert not _table_exists(project)
+
+
+def test_interactive_apply_uses_one_result_and_keeps_file_logging(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    process = _run(project, "migrate", tty=(True, True))
+
+    assert process.returncode == 0, process.stderr
+    output = process.stdout + process.stderr
+    assert "DBLIFT COMMAND: MIGRATE" not in output
+    assert "DBLIFT DATABASE MIGRATION LOG" not in output
+    assert "Command MIGRATE completed successfully" not in output
+    assert "Successfully applied migration V1__create_items.sql" not in output
+    assert "app.db" in _opening(process)
+    assert "applied" in output.lower()
+    logs = "\n".join(log.read_text() for log in (project / "logs").glob("*.log"))
+    assert "DBLIFT COMMAND: MIGRATE" in logs
+    assert "Command MIGRATE completed successfully" in logs
+    assert "Successfully applied migration V1__create_items.sql" in logs
+    assert _table_exists(project)
+
+
+def test_interactive_initialized_noop_has_one_line(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    setup = _run(project, "migrate")
+    assert setup.returncode == 0, setup.stderr
+
+    process = _run(project, "migrate", tty=(True, True))
+
+    assert process.returncode == 0, process.stderr
+    lines = [line for line in (process.stdout + process.stderr).splitlines() if line.strip()]
+    assert len(lines) == 1, lines
+    assert "app.db" in lines[0]
+    assert "no pending migrations" in lines[0].lower()
+
+
+def test_interactive_migrate_preserves_warnings_and_errors(tmp_path: Path) -> None:
+    project = _project(tmp_path, "DROP TABLE missing_items;\n")
+    preview = _run(project, "migrate", "--dry-run", tty=(True, True))
+    assert preview.returncode == 0, preview.stderr
+    assert "WARNING:" in preview.stderr
+    assert "drop-table" in preview.stderr
+
+    failure = _run(project, "migrate", tty=(True, True))
+    assert failure.returncode == 1
+    assert "no such table: missing_items" in failure.stderr
+
+
+@pytest.mark.parametrize(
+    "tty, ci, flags",
+    [
+        ((False, True), False, ()),
+        ((True, False), False, ()),
+        ((True, True), True, ()),
+        ((True, True), False, ("--quiet",)),
+        ((True, True), False, ("--log-level", "debug")),
+    ],
+    ids=["redirect-stdout", "redirect-stderr", "ci", "quiet", "debug"],
+)
+def test_explicit_output_modes_keep_existing_migrate_banner(
+    tmp_path: Path, tty: tuple[bool, bool], ci: bool, flags: tuple[str, ...]
+) -> None:
+    process = _run(_project(tmp_path), "migrate", *flags, tty=tty, ci=ci)
+
+    assert process.returncode == 0, process.stderr
+    assert "DBLIFT COMMAND: MIGRATE" in process.stdout
+    assert "Command MIGRATE completed successfully" in process.stdout
+
+
 def test_text_migrate_success_has_one_header_footer_and_applies_sql(tmp_path: Path) -> None:
     project = _project(tmp_path)
 
@@ -111,10 +282,13 @@ def test_text_migrate_success_has_one_header_footer_and_applies_sql(tmp_path: Pa
     assert _table_exists(project)
 
 
-def test_json_migrate_success_has_one_payload_and_applies_sql(tmp_path: Path) -> None:
+@pytest.mark.parametrize("tty", [(False, False), (True, True)], ids=["redirected", "interactive"])
+def test_json_migrate_success_has_one_payload_and_applies_sql(
+    tmp_path: Path, tty: tuple[bool, bool]
+) -> None:
     project = _project(tmp_path)
 
-    process = _run(project, "migrate", "--format", "json")
+    process = _run(project, "migrate", "--format", "json", tty=tty)
 
     assert process.returncode == 0, process.stderr
     payload = _payload(process)

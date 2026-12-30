@@ -90,7 +90,7 @@ class MigrateCommand(BaseCommand):
             else {}
         )
 
-        self.log.info("DRY RUN: Would execute the following migrations:")
+        self._log_detail("DRY RUN: Would execute the following migrations:")
         for migration in pending_migrations:
             analysis = analysed.get(migration.script_name)
             verdict = f" [{analysis['verdict']}]" if analysis and "verdict" in analysis else ""
@@ -207,7 +207,15 @@ class MigrateCommand(BaseCommand):
                 checksum=migration.checksum,
             )
         )
-        self.log.info(f"Successfully applied migration {migration.script_name}")
+        self._log_detail(f"Successfully applied migration {migration.script_name}")
+
+    def _log_detail(self, message: str, *, covered: bool = True) -> None:
+        """Keep detail in logs when the compact terminal already shows the same information."""
+        presenter = presentation_for(self.execution_engine, self.log)
+        if covered and getattr(presenter, "compact", False) is True:
+            self.log.file_only_info(message)
+        else:
+            self.log.info(message)
 
     def _execute_migration_loop(
         self, pending_migrations: List[Migration], result: MigrateResult
@@ -609,7 +617,9 @@ class MigrateCommand(BaseCommand):
                 self._log_nothing_pending(current_version, target_version)
                 return
 
-            self.log.info(f"Found {len(pending_migrations)} pending migration(s)")
+            self._log_detail(
+                f"Found {len(pending_migrations)} pending migration(s)", covered=dry_run
+            )
             for pending_migration in pending_migrations:
                 self.log.debug(
                     f"  - Pending migration: {pending_migration.script_name} (version: "

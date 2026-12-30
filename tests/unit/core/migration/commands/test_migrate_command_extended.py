@@ -386,6 +386,14 @@ class TestExecuteAfterCallbacks(unittest.TestCase):
 
 
 class TestExecuteMigrationLoop(unittest.TestCase):
+    def test_applied_result_with_legacy_presenter(self):
+        cmd = _make_cmd()
+        cmd.execution_engine._presentation = object()
+        result = MigrateResult()
+        cmd._record_applied(_make_migration(), result, 5)
+        self.assertEqual(result.migrations_applied, ["1"])
+        cmd.log.info.assert_called_once_with("Successfully applied migration V1__init.sql")
+
     def test_second_failure_advances_once_and_skips_third(self):
         from contextlib import nullcontext
 

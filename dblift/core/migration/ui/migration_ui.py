@@ -49,7 +49,9 @@ class MigrationUI:
         """Use an injected renderer for subsequent displays."""
         self._table_renderer = renderer
 
-    def display_migration_info(self, migrations_data: List[Dict[str, Any]]) -> None:
+    def display_migration_info(
+        self, migrations_data: List[Dict[str, Any]], *, compact: bool = False
+    ) -> None:
         """Display comprehensive migration information.
 
         Args:
@@ -82,7 +84,13 @@ class MigrationUI:
         summary = self.table_renderer.format_summary_stats(stats)
         # Single emit through DbliftLogger covers both console and file sinks,
         # replacing the previous ``print(summary) + file_only_info(summary)`` pair.
-        self.log.info(summary)
+        if compact:
+            self.log.file_only_info(summary)
+            self.log.console_print(
+                f"{total_pending} pending · {total_applied} applied · {total_failed} failed"
+            )
+        else:
+            self.log.info(summary)
 
         # Display the migration table
         self.table_renderer.print_migration_table(migrations_data)
