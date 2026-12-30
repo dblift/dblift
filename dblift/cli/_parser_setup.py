@@ -621,6 +621,7 @@ def create_parser(
     undo_parser = subparsers.add_parser(
         "undo",
         help="Rollback migrations",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         parents=[_history, _strict, _filter, db_parent],
     )
     clean_parser = subparsers.add_parser(
@@ -748,6 +749,16 @@ def create_parser(
     )
     migrate_parser.description = (
         f"{preview} {migrate_parser.description}" if migrate_parser.description else preview
+    )
+    cast(HelpParser, undo_parser).help_usage = "%(prog)s [options]"
+    undo_preview = (
+        "Preview rolling back from V2 to V1\n"
+        "  dblift undo --target-version 1 --dry-run --show-sql\n\n"
+        "The target version stays applied. The global --dry-run flag prevents execution.\n"
+        "--show-sql alone prints SQL and still runs the rollback."
+    )
+    undo_parser.description = (
+        f"{undo_preview}\n\n{undo_parser.description}" if undo_parser.description else undo_preview
     )
     _register_default_validate_sql_parser(parser, db_parent)
     # Stubs fill whatever gaps the extensions left — never the reverse.

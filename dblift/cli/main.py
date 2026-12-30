@@ -39,7 +39,7 @@ from dblift.cli._parser_setup import create_parser, parse_with_selective_errors
 from dblift.cli.extensions import load_terminal_commands
 from dblift.cli.handlers._shared import ConfigOnlyClient, reported_exception_name
 from dblift.cli.premium_manifest import premium_root_flags_missing_from, render_upsell
-from dblift.cli.presentation import start_interactive_output
+from dblift.cli.presentation import show_directory_hint, start_interactive_output
 from dblift.config.property_registry import PROPERTY_REGISTRY
 from dblift.core.exceptions import InvalidTargetVersionError
 from dblift.core.logger import LogFactory
@@ -899,6 +899,7 @@ def _dispatch_command(ctx: _CliContext, command_output: CommandOutput) -> int:
                 compact=compact,
             )
             if not success:
+                show_directory_hint(cmd_args, result)
                 any_command_failed = True
                 break
 
