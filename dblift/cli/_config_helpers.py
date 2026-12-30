@@ -300,9 +300,8 @@ def _load_and_merge_config(args: argparse.Namespace, log: Any) -> Any:
             config = load_config(args.config, args)
     except CONFIG_LOAD_ERRORS as e:
         message = str(e)
-        if isinstance(e, ConfigurationError) and (
-            "No configuration source provided" in message
-            or "Database configuration is required" in message
+        if isinstance(e, ConfigurationError) and message.startswith(
+            ("No configuration source provided.", "Database configuration is required.")
         ):
             message = "Database URL is required" + setup_hint(
                 args, f"Set DBLIFT_DB_URL or configure database.url in dblift.yaml. {SCRIPTS_HINT}"

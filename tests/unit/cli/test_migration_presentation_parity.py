@@ -441,6 +441,16 @@ def test_info_setup_errors_keep_existing_error_and_offer_interactive_help(
             assert "project directory" not in process.stderr
 
 
+def test_invalid_database_url_keeps_its_own_error(tmp_path: Path) -> None:
+    (tmp_path / "dblift.yaml").write_text(
+        'database:\n  url: "Database configuration is required"\n'
+    )
+    process = _run(tmp_path, "info", tty=(True, True), setup_args=())
+    assert process.returncode == 1
+    assert "Unsupported database type" in process.stderr
+    assert "Hint:" not in process.stderr
+
+
 def test_show_query_results_renders_one_table_without_show_sql(tmp_path: Path) -> None:
     project = _project(
         tmp_path,
