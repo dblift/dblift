@@ -40,10 +40,11 @@ echo "DROP TABLE users;" > migrations/U1__create_users.sql
 
 export DBLIFT_DB_URL="sqlite:///app.db"
 
-dblift migrate --dry-run --show-sql   # prints the SQL, applies nothing
-dblift migrate                        # applies V1
-dblift info                           # what ran, when, by whom, and whether it can be undone
-dblift undo                           # runs U1, rolls the last migration back
+dblift info                         # shows pending migrations
+dblift migrate --dry-run --show-sql # prints the SQL, applies nothing
+dblift migrate                      # applies V1
+dblift info                         # what ran, when, by whom, and whether it can be undone
+dblift undo                         # runs U1, rolls the last migration back
 ```
 
 For a real database, install the driver extra next to `cli` and point the URL at it:

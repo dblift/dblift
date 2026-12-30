@@ -8,8 +8,9 @@ import argparse
 import io
 import sys
 from importlib import import_module
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
+from dblift.cli._help import ROOT_DESCRIPTION, HelpParser
 from dblift.cli.db_utils import setup_db_utils_parser
 from dblift.core.constants import DBLIFT_SCHEMA_SNAPSHOTS_TABLE, DEFAULT_HISTORY_TABLE
 
@@ -478,12 +479,15 @@ def create_parser(
         "--db-schema", dest="database_schema", default=argparse.SUPPRESS, help="Database schema"
     )
     parser_kwargs: Dict[str, Any] = {
-        "description": "dblift: Database migration tool",
+        "description": ROOT_DESCRIPTION,
+        "formatter_class": argparse.RawDescriptionHelpFormatter,
         "parents": [db_parent],
     }
     if not exit_on_error:
         parser_kwargs["exit_on_error"] = False
-    parser = argparse.ArgumentParser(**parser_kwargs)
+    parser = HelpParser(**parser_kwargs)
+    parser.help_usage = "%(prog)s [options] COMMAND [command options]"
+    parser._positionals.title = "Commands"
     if suppress_errors:
 
         def silent_error(message: str) -> None:
@@ -533,7 +537,12 @@ def create_parser(
             "Equivalent to migrations.recursive=false in YAML."
         ),
     )
-    parser.add_argument("--dry-run", action="store_true", default=None, help="Dry run mode")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=None,
+        help="Preview migrations without applying them",
+    )
     parser.add_argument(
         "--installed-by",
         dest="installed_by",
@@ -579,7 +588,9 @@ def create_parser(
         action="store_true",
         help="Disable Rich progress bars and status spinners (useful in CI logs).",
     )
-    subparsers = parser.add_subparsers(dest="command", required=False)
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser] = parser.add_subparsers(
+        dest="command", required=False, parser_class=HelpParser
+    )
     # Shared subparser parents — each declares a cohesive cluster of args
     # that several subcommands inherit via ``parents=[...]``. Defining
     # each option exactly once here eliminates the ``for subparser in [...]``
@@ -729,6 +740,15 @@ def create_parser(
         ),
     )
     import_module("dblift.cli.extensions").load_command_extensions(parser)
+    cast(HelpParser, migrate_parser).help_usage = "%(prog)s [options]"
+    preview = (
+        "Use dblift migrate --dry-run --show-sql to preview SQL without applying migrations. "
+        "The global --dry-run flag prevents execution. --show-sql alone prints SQL and still "
+        "runs migrations."
+    )
+    migrate_parser.description = (
+        f"{preview} {migrate_parser.description}" if migrate_parser.description else preview
+    )
     _register_default_validate_sql_parser(parser, db_parent)
     # Stubs fill whatever gaps the extensions left — never the reverse.
     _register_premium_stub_parsers(parser)
