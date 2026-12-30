@@ -136,6 +136,9 @@ def _opening(process: subprocess.CompletedProcess[str]) -> str:
             {"url": "postgresql://tester:dummy@staging.example/ledger"},
             "postgresql staging.example/ledger",
         ),
+        ({"url": "postgresql:///ledger", "host": "staging.example"}, ""),
+        ({"url": "postgresql://tester@db.example/ledger", "port": 6432}, ""),
+        ({"url": "postgresql://tester@db.example", "database": "staging"}, ""),
         ({"url": "postgresql://tester:dummy@staging.example/ledger?host=prod.example"}, ""),
         (
             {

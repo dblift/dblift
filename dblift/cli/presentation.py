@@ -9,6 +9,9 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Iterator
 
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
 from dblift.cli._output import CommandOutput
 from dblift.config.database_config import BaseDatabaseConfig
 from dblift.config.dblift_config import DbliftConfig
@@ -59,9 +62,7 @@ def start_interactive_output(
 
 def _target_label(config: DbliftConfig) -> str:
     db = config.database
-    if any((db.extra_params, db.properties, db.options, db.session_variables)) or "?" in (
-        db.url or ""
-    ):
+    if any((db.extra_params, db.properties, db.options, db.session_variables)):
         return ""
     # A plugin-specific locator can select a different instance, service or account.
     common = {field.name for field in fields(BaseDatabaseConfig)} | {"path"}
@@ -69,6 +70,8 @@ def _target_label(config: DbliftConfig) -> str:
     if any(values[key] for key in values.keys() - common):
         return ""
     path = values.get("path")
+    if db.url and not _url_matches_target(db, path):
+        return ""
     if path:
         target = _file_target(path, db.database)
         if not target:
@@ -84,6 +87,16 @@ def _target_label(config: DbliftConfig) -> str:
         return ""
     schema = f" (schema {db.schema})" if db.schema else ""
     return f"{db.type} {target}{schema}"
+
+
+def _url_matches_target(db: BaseDatabaseConfig, path: str | None) -> bool:
+    """An explicit URL can omit or override components supplied in separate fields."""
+    try:
+        url = make_url(db.url)
+    except (ArgumentError, ValueError):
+        return False
+    target = (None, None, path) if path else (db.host, db.port, db.database)
+    return not url.query and (url.host, url.port, url.database) == target
 
 
 def _file_target(path: str, database: str | None) -> str:
