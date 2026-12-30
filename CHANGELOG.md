@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- CLI help shows how to inspect, preview, and apply migrations. `--dry-run` prevents execution, while `--show-sql` alone still runs migrations.
+
 ### Fixed
 
 - `dblift info` ignores failed or unconfirmed migrations when deciding whether a
