@@ -396,6 +396,14 @@ def test_undo_preview_retains_target_and_show_sql_alone_rolls_back(tmp_path: Pat
     assert _table_exists(project)
 
 
+def test_interactive_info_hints_when_default_migrations_directory_is_missing(tmp_path: Path):
+    process = _run(tmp_path, "info", tty=(True, True), setup_args=("--db-url", "sqlite:///app.db"))
+
+    assert process.returncode == 1
+    assert "Hint:" in process.stderr
+    assert "--scripts" in process.stderr
+
+
 @pytest.mark.parametrize("machine", [False, True], ids=["redirected", "json"])
 @pytest.mark.parametrize("case", ["missing-url", "default-directory", "explicit-directory"])
 def test_info_setup_errors_preserve_automation_output(
