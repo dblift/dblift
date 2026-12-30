@@ -34,8 +34,9 @@ def test_migrate_help_shows_sql_preview_without_applying_migrations(monkeypatch,
     assert "without applying migrations" in help_text or "applies nothing" in help_text
 
 
-def test_root_help_lists_extension_command_and_alias_without_help_text(monkeypatch, capsys):
+def test_root_help_preserves_extension_usage_and_commands_without_help_text(monkeypatch, capsys):
     def register_extension(parser):
+        parser.usage = "%(prog)s --tenant NAME COMMAND"
         subparsers = next(
             action for action in parser._actions if isinstance(action, argparse._SubParsersAction)
         )
@@ -47,5 +48,6 @@ def test_root_help_lists_extension_command_and_alias_without_help_text(monkeypat
     assert exit_info.value.code == 0
 
     help_text = capsys.readouterr().out
+    assert "--tenant NAME COMMAND" in help_text
     assert "team-sync" in help_text
     assert "tsync" in help_text

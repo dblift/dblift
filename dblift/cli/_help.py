@@ -21,7 +21,7 @@ class HelpParser(argparse.ArgumentParser):
 
     def format_help(self) -> str:
         """Render the command reference with its help-only synopsis."""
-        if self.help_usage is None:
+        if self.usage is not None or self.help_usage is None:
             return super().format_help()
         parser = copy(self)
         parser.usage = self.help_usage
