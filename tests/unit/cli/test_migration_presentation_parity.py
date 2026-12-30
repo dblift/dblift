@@ -129,6 +129,47 @@ def _opening(process: subprocess.CompletedProcess[str]) -> str:
     )
 
 
+@pytest.mark.parametrize(
+    ("settings", "label"),
+    [
+        (
+            {"url": "postgresql://tester:dummy@staging.example/ledger"},
+            "postgresql staging.example/ledger",
+        ),
+        ({"url": "postgresql://tester:dummy@staging.example/ledger?host=prod.example"}, ""),
+        (
+            {
+                "url": "postgresql://tester:dummy@staging.example/ledger",
+                "options": {"host": "prod"},
+            },
+            "",
+        ),
+        ({"type": "sqlserver", "database": "ledger", "instance": "PROD"}, ""),
+        ({"type": "oracle", "database": "STAGING", "service_name": "PROD"}, ""),
+        (
+            {
+                "type": "cosmosdb",
+                "database": "STAGING",
+                "database_name": "PROD",
+                "account_key": "dummy",
+                "account_endpoint": "https://example.invalid",
+            },
+            "",
+        ),
+        ({"url": "duckdb:///prod.db", "path": "staging.db"}, ""),
+    ],
+)
+def test_interactive_target_requires_an_unambiguous_connection(settings, label):
+    from dblift.cli.presentation import _target_label
+    from dblift.config.database_config import BaseDatabaseConfig
+    from dblift.config.dblift_config import DbliftConfig
+
+    config = BaseDatabaseConfig.create(
+        {"host": "staging.example", "username": "tester", "password": "dummy", **settings}
+    )
+    assert _target_label(DbliftConfig(database=config)).split(" (schema ", 1)[0] == label
+
+
 def test_interactive_info_shows_target_and_pending_migration(tmp_path: Path) -> None:
     process = _run(_project(tmp_path), "info", tty=(True, True))
 

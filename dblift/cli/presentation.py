@@ -5,10 +5,12 @@ import re
 import sys
 from argparse import Namespace
 from contextlib import contextmanager
+from dataclasses import fields
 from pathlib import Path
 from typing import Iterator
 
 from dblift.cli._output import CommandOutput
+from dblift.config.database_config import BaseDatabaseConfig
 from dblift.config.dblift_config import DbliftConfig
 from dblift.core.migration.ui.command_presentation import CommandPresentation
 
@@ -57,31 +59,41 @@ def start_interactive_output(
 
 def _target_label(config: DbliftConfig) -> str:
     db = config.database
-    fields = db.to_safe_dict()
-    if fields.get("path"):
-        location = Path(fields["path"])
-        target = str(
-            location.relative_to(Path.cwd()) if location.is_relative_to(Path.cwd()) else location
-        )
+    if any((db.extra_params, db.properties, db.options, db.session_variables)) or "?" in (
+        db.url or ""
+    ):
+        return ""
+    # A plugin-specific locator can select a different instance, service or account.
+    common = {field.name for field in fields(BaseDatabaseConfig)} | {"path"}
+    values = vars(db)
+    if any(values[key] for key in values.keys() - common):
+        return ""
+    path = values.get("path")
+    if path:
+        target = _file_target(path, db.database)
+        if not target:
+            return ""
+    elif db.host and db.database:
+        host = f"{db.host}:{db.port}" if db.port else db.host
+        target = f"{host}/{db.database}"
     else:
-        name = (
-            fields.get("database")
-            or fields.get("database_name")
-            or fields.get("service_name")
-            or fields.get("sid")
-        )
-        host = fields.get("host") or fields.get("account")
-        if host and db.port:
-            host = f"{host}:{db.port}"
-        target = "/".join(str(part) for part in (host, name) if part)
+        return ""
     # Opaque DSNs can contain credentials or connection options. Only display identifiers.
     parts = [str(part) for part in (db.type, target, db.schema) if part]
-    if not target or any(
-        not re.fullmatch(r"[\w ./\\:-]+", part) or "://" in part for part in parts
-    ):
+    if any(not re.fullmatch(r"[\w ./\\:-]+", part) or "://" in part for part in parts):
         return ""
     schema = f" (schema {db.schema})" if db.schema else ""
     return f"{db.type} {target}{schema}"
+
+
+def _file_target(path: str, database: str | None) -> str:
+    """Show the file only when all configured names agree on a local path."""
+    if (database and path != database) or (":" in path and path != ":memory:"):
+        return ""
+    location = Path(path)
+    return str(
+        location.relative_to(Path.cwd()) if location.is_relative_to(Path.cwd()) else location
+    )
 
 
 @contextmanager
@@ -93,7 +105,8 @@ def command_presentation(client: object, *, compact: bool = False) -> Iterator[N
         return
     previous = vars(engine).get("_presentation")
     was_bound = "_presentation" in vars(engine)
-    engine._presentation = CommandPresentation(compact=compact)
+    engine._presentation = CommandPresentation()
+    engine._presentation.compact = compact
     try:
         yield
     finally:

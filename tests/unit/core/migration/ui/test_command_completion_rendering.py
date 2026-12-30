@@ -82,6 +82,16 @@ def _render(command: _Command, result: OperationResult, name: str = "info") -> N
     CommandPresentation().present_command_result(command, name, result)  # type: ignore[arg-type]
 
 
+def test_subclass_with_its_own_initializer_keeps_the_legacy_footer():
+    class LegacyPresentation(CommandPresentation):
+        def __init__(self, command):
+            self.command = command
+
+    command = _Command(_FileLog(LogFormat.TEXT))
+    LegacyPresentation(command).present_command_result(command, "info", _result(2))
+    assert command.blocks == ["FOOTER"]
+
+
 def test_an_unfinished_result_is_completed_before_anything_else():
     result = _result(None)
     command = _Command(NullLog())

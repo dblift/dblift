@@ -793,7 +793,7 @@ def _session_banner(ctx: _CliContext, command_output: CommandOutput, compact: bo
     database_name = getattr(ctx.config.database, "database_name", None) or getattr(
         ctx.config.database, "database", None
     )
-    schema_name = getattr(ctx.config.database, "schema", None)
+    schema_name = ctx.config.database.schema
     formatter = TextFormatter()
     formatter.license_info = ctx.license_info
     main_header = formatter.format_header(schema_name, database_name)

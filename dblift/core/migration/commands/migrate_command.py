@@ -212,7 +212,7 @@ class MigrateCommand(BaseCommand):
     def _log_detail(self, message: str, *, covered: bool = True) -> None:
         """Keep detail in logs when the compact terminal already shows the same information."""
         presenter = presentation_for(self.execution_engine, self.log)
-        if covered and presenter is not None and presenter.compact is True:
+        if covered and getattr(presenter, "compact", False) is True:
             self.log.file_only_info(message)
         else:
             self.log.info(message)

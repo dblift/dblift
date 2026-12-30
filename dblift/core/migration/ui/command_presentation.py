@@ -160,12 +160,14 @@ def _render_command_completion(
 
 def _print_compact_result(result: OperationResult) -> None:
     if not result.success:
-        sys.stderr.write(f"Failed: {result.error_message or 'command failed'}\n")
+        sys.stderr.write(f"{result.error_message or 'Command failed'}\n")
     elif isinstance(result, MigrateResult):
+        count = result.dry_run_count or len(result.migrations_applied)
+        migrations = "migration" if count == 1 else "migrations"
         if result.dry_run_count:
-            sys.stderr.write(f"{result.dry_run_count} migration(s) would be applied\n")
-        elif result.migrations_applied:
-            sys.stderr.write(f"Applied {len(result.migrations_applied)} migration(s)\n")
+            sys.stderr.write(f"{count} {migrations} would be applied\n")
+        elif count:
+            sys.stderr.write(f"Applied {count} {migrations}\n")
 
 
 def _format_execution_time(execution_time_ms: int) -> str:
@@ -296,9 +298,7 @@ def _footer_note(command_name: str, result: OperationResult) -> Optional[List[st
 class CommandPresentation:
     """Render through the existing command helpers, preserving subclass dispatch."""
 
-    def __init__(self, *, compact: bool = False) -> None:
-        """Use compact output only when selected by the interactive CLI."""
-        self.compact = compact
+    compact = False
 
     def present_command_start(
         self, context: "BaseCommand", command: str, **parameters: Any
