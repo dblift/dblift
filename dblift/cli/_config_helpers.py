@@ -10,6 +10,7 @@ from dblift.api._client_factory import apply_derived_schema, effective_log_file_
 from dblift.cli._capability_exit import exit_on_capability_denial
 from dblift.cli._output import _exit_log_location_error
 from dblift.cli._parser_setup import create_parser, parse_with_selective_errors
+from dblift.cli.presentation import SCRIPTS_HINT, setup_hint
 from dblift.config.config_builder import ConfigBuilder
 from dblift.config.dblift_config import (
     DbliftConfig,
@@ -299,11 +300,12 @@ def _load_and_merge_config(args: argparse.Namespace, log: Any) -> Any:
             config = load_config(args.config, args)
     except CONFIG_LOAD_ERRORS as e:
         message = str(e)
-        if isinstance(e, ConfigurationError) and (
-            "No configuration source provided" in message
-            or "Database configuration is required" in message
+        if isinstance(e, ConfigurationError) and message.startswith(
+            ("No configuration source provided.", "Database configuration is required.")
         ):
-            message = "Database URL is required"
+            message = "Database URL is required" + setup_hint(
+                args, f"Set DBLIFT_DB_URL or configure database.url in dblift.yaml. {SCRIPTS_HINT}"
+            )
         print(f"Error: {message}", file=sys.stderr)
         # An unknown log level exits 2 from every source, like an unknown format.
         sys.exit(2 if message.startswith("Invalid log level") else 1)
@@ -618,7 +620,10 @@ def _resolve_scripts_directories(
         scripts_dir = Path(args.scripts_list[0]).resolve()
         found = _scripts_dir_exists(parser, scripts_dir, args.scripts_list[0], "migration scripts")
         if not found and args.command not in ["baseline"]:
-            parser.error(f"Migration scripts directory not found: {args.scripts_list[0]}")
+            parser.error(
+                f"Migration scripts directory not found: {args.scripts_list[0]}"
+                + setup_hint(args, SCRIPTS_HINT)
+            )
 
         config.migrations.directory = str(scripts_dir)
         # --scripts fully replaces any config-file migrations.directories
@@ -633,7 +638,10 @@ def _resolve_scripts_directories(
             for scripts_path in args.scripts_list[1:]:
                 add_dir = Path(scripts_path).resolve()
                 if not _scripts_dir_exists(parser, add_dir, scripts_path, "additional scripts"):
-                    parser.error(f"Additional scripts directory not found: {scripts_path}")
+                    parser.error(
+                        f"Additional scripts directory not found: {scripts_path}"
+                        + setup_hint(args, SCRIPTS_HINT)
+                    )
                 additional_scripts_dirs.append(add_dir)
 
         recursive = getattr(config.migrations, "recursive", True)

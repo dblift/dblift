@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Undo help shows how to preview a rollback and keep the target version. Interactive setup errors explain how to configure the database URL or locate migration scripts.
 - CLI help shows how to inspect, preview, and apply migrations. `--dry-run` prevents execution, while `--show-sql` alone still runs migrations.
 - For simple local and supported server connections, interactive `info` and `migrate` show the target first, label dry runs and shorten no-op results.
 

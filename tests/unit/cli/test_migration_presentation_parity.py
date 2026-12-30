@@ -8,6 +8,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+from argparse import Namespace
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -58,6 +59,7 @@ def _run(
     track_progress: bool = False,
     tty: tuple[bool, bool] | None = None,
     ci: bool = False,
+    setup_args: tuple[str, ...] = ("--db-url", "sqlite:///app.db", "--scripts", "migrations"),
 ) -> subprocess.CompletedProcess[str]:
     env = {key: value for key, value in os.environ.items() if not key.startswith("DBLIFT_")}
     env.pop("CI", None)
@@ -80,10 +82,7 @@ def _run(
         [
             sys.executable,
             *entry,
-            "--db-url",
-            "sqlite:///app.db",
-            "--scripts",
-            "migrations",
+            *setup_args,
             "--log-dir",
             str(project / "logs"),
             command,
@@ -371,6 +370,115 @@ def test_real_show_sql_and_undo_keep_one_completion_each(tmp_path: Path) -> None
     assert undone.stderr.count("Successfully undone migration V1__create_items.sql") == 1
     assert undone.stderr.count("DROP TABLE items") == 1
     assert not _table_exists(project)
+
+
+def test_undo_preview_retains_target_and_show_sql_alone_rolls_back(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    scripts = project / "migrations"
+    (scripts / "V2__create_extra.sql").write_text("CREATE TABLE extra (id INTEGER);\n")
+    (scripts / "U2__drop_extra.sql").write_text("DROP TABLE extra;\n")
+    assert _run(project, "migrate").returncode == 0
+
+    preview = _run(project, "undo", "--target-version", "1", "--dry-run", "--show-sql")
+    assert preview.returncode == 0, preview.stderr
+    assert "DROP TABLE extra" in preview.stdout + preview.stderr
+
+    with sqlite3.connect(project / "app.db") as database:
+        assert database.execute("SELECT * FROM extra").fetchall() == []
+
+    rollback = _run(project, "undo", "--target-version", "1", "--show-sql")
+    assert rollback.returncode == 0, rollback.stderr
+    assert "DROP TABLE extra" in rollback.stdout + rollback.stderr
+
+    with sqlite3.connect(project / "app.db") as database:
+        with pytest.raises(sqlite3.OperationalError, match="no such table: extra"):
+            database.execute("SELECT * FROM extra")
+    assert _table_exists(project)
+
+
+def test_interactive_info_hints_when_default_migrations_directory_is_missing(tmp_path: Path):
+    process = _run(tmp_path, "info", tty=(True, True), setup_args=("--db-url", "sqlite:///app.db"))
+
+    assert process.returncode == 1
+    assert "Hint:" in process.stderr
+    assert "--scripts" in process.stderr
+
+
+@pytest.mark.parametrize("machine", [False, True], ids=["redirected", "json"])
+@pytest.mark.parametrize("case", ["missing-url", "default-directory", "explicit-directory"])
+def test_info_setup_errors_preserve_automation_output(
+    tmp_path: Path, machine: bool, case: str
+) -> None:
+    options = ("--format", "json") if machine else ()
+    setup_args = () if case == "missing-url" else ("--db-url", "sqlite:///app.db")
+    if case == "explicit-directory":
+        setup_args += ("--scripts", "absent")
+
+    process = _run(tmp_path, "info", *options, tty=(machine, machine), setup_args=setup_args)
+    if case == "missing-url":
+        assert process.returncode == 1
+        error = "Error: Database URL is required"
+        assert process.stdout == ""
+    elif case == "default-directory":
+        assert process.returncode == 1
+        message = "Info operation failed: Migration scripts directory not found: migrations"
+        error = f"ERROR: {message}"
+        if machine:
+            assert _payload(process)["error"] == message
+    else:
+        assert process.returncode == 2
+        error = "-c: error: Migration scripts directory not found: absent"
+        assert process.stdout == ""
+
+    stderr = re.sub(r"\x1b\[[0-9;]*m", "", process.stderr)
+    assert stderr.endswith(f"{error}\n")
+    assert "Hint:" not in stderr
+    if case == "missing-url":
+        assert process.stderr == f"{error}\n"
+
+
+@pytest.mark.parametrize(
+    "options, error, shows_hint",
+    [
+        ({}, "missing", True),
+        ({"quiet": True}, "missing", False),
+        ({"format": "json"}, "missing", False),
+        ({}, "unrelated", False),
+        ({}, None, False),
+    ],
+    ids=["missing-scripts", "quiet", "json", "unrelated", "no-result"],
+)
+def test_show_directory_hint(monkeypatch, capsys, options, error, shows_hint):
+    from dblift.cli.presentation import show_directory_hint
+    from dblift.core.logger.results import OperationResult
+
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    messages = {
+        "missing": "Info operation failed: Migration scripts directory not found: migrations",
+        "unrelated": "Database connection failed",
+    }
+    result = OperationResult(success=False, error_message=messages[error]) if error else None
+
+    show_directory_hint(Namespace(**options), result)
+
+    stderr = capsys.readouterr().err
+    if shows_hint:
+        assert "project directory" in stderr
+        assert "--scripts PATH" in stderr
+    else:
+        assert stderr == ""
+
+
+def test_invalid_database_url_keeps_its_own_error(tmp_path: Path) -> None:
+    (tmp_path / "dblift.yaml").write_text(
+        'database:\n  url: "Database configuration is required"\n'
+    )
+    process = _run(tmp_path, "info", tty=(True, True), setup_args=())
+    assert process.returncode == 1
+    assert "Unsupported database type" in process.stderr
+    assert "Hint:" not in process.stderr
 
 
 def test_show_query_results_renders_one_table_without_show_sql(tmp_path: Path) -> None:

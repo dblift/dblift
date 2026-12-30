@@ -32,6 +32,7 @@ from dblift.cli._config_helpers import (
     _validate_db_config,
     _validate_log_format_for_cli,
 )
+from dblift.config.errors import ConfigurationError
 
 # ---------------------------------------------------------------------------
 # _build_args_namespace — multi-command path (lines 119-170)
@@ -223,6 +224,25 @@ class TestBuildArgsNamespace:
         config.database.installed_by = None
         config.placeholders = {}
         return config
+
+    def test_missing_config_shows_url_guidance(self, monkeypatch, capsys):
+        args = SimpleNamespace(config=None)
+        monkeypatch.setattr("dblift.cli.presentation._interactive_terminal", lambda: True)
+        with (
+            patch("dblift.cli._config_helpers._discover_default_config", return_value=None),
+            patch(
+                "dblift.cli._config_helpers.load_config",
+                side_effect=ConfigurationError("No configuration source provided."),
+            ),
+            pytest.raises(SystemExit) as exit_info,
+        ):
+            _load_and_merge_config(args, None)
+
+        assert exit_info.value.code == 1
+        error, hint = capsys.readouterr().err.splitlines()
+        assert error == "Error: Database URL is required"
+        assert "DBLIFT_DB_URL" in hint
+        assert "database.url in dblift.yaml" in hint
 
     def test_table_name_sets_history_table(self):
         # Line 221-222: args.table_name → config.history_table
@@ -614,17 +634,27 @@ class TestResolveScriptsDirectories:
         assert sd == dir1
         assert dir2 in add
 
-    def test_scripts_list_additional_dir_not_found(self, tmp_path):
-        # Lines 436-438: additional dir not found → parser.error
+    @pytest.mark.parametrize("additional", [False, True], ids=["primary", "additional"])
+    def test_scripts_list_dir_not_found(self, tmp_path, monkeypatch, additional):
         dir1 = tmp_path / "migrations"
         dir1.mkdir()
+        missing = tmp_path / "nonexistent"
+        scripts = [str(dir1), str(missing)] if additional else [str(missing)]
         parser = MagicMock()
         parser.error.side_effect = SystemExit(2)
-        args = self._make_args(scripts_list=[str(dir1), str(tmp_path / "nonexistent")])
+        args = self._make_args(scripts_list=scripts)
         config = self._make_config()
+        monkeypatch.setattr("dblift.cli.presentation._interactive_terminal", lambda: True)
 
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as exit_info:
             _resolve_scripts_directories(args, config, parser, ["migrate"])
+
+        assert exit_info.value.code == 2
+        kind = "Additional" if additional else "Migration"
+        error, hint = parser.error.call_args.args[0].splitlines()
+        assert error == f"{kind} scripts directory not found: {missing}"
+        assert "project directory" in hint
+        assert "--scripts PATH" in hint
 
     def test_dir_configs_multiple_dirs(self, tmp_path):
         # Lines 450-457: multiple dir_configs
