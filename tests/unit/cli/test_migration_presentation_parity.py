@@ -8,6 +8,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+from argparse import Namespace
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -395,22 +396,17 @@ def test_undo_preview_retains_target_and_show_sql_alone_rolls_back(tmp_path: Pat
     assert _table_exists(project)
 
 
-@pytest.mark.parametrize(
-    "tty, machine",
-    [((True, True), False), ((False, False), False), ((True, True), True)],
-    ids=["interactive", "redirected", "json"],
-)
+@pytest.mark.parametrize("machine", [False, True], ids=["redirected", "json"])
 @pytest.mark.parametrize("case", ["missing-url", "default-directory", "explicit-directory"])
-def test_info_setup_errors_keep_existing_error_and_offer_interactive_help(
-    tmp_path: Path, tty: tuple[bool, bool], machine: bool, case: str
+def test_info_setup_errors_preserve_automation_output(
+    tmp_path: Path, machine: bool, case: str
 ) -> None:
     options = ("--format", "json") if machine else ()
     setup_args = () if case == "missing-url" else ("--db-url", "sqlite:///app.db")
     if case == "explicit-directory":
         setup_args += ("--scripts", "absent")
 
-    process = _run(tmp_path, "info", *options, tty=tty, setup_args=setup_args)
-    hints = ("DBLIFT_DB_URL", "database.url", "dblift.yaml")
+    process = _run(tmp_path, "info", *options, tty=(machine, machine), setup_args=setup_args)
     if case == "missing-url":
         assert process.returncode == 1
         error = "Error: Database URL is required"
@@ -419,26 +415,52 @@ def test_info_setup_errors_keep_existing_error_and_offer_interactive_help(
         assert process.returncode == 1
         message = "Info operation failed: Migration scripts directory not found: migrations"
         error = f"ERROR: {message}"
-        hints = ("--scripts", "project directory")
         if machine:
             assert _payload(process)["error"] == message
     else:
         assert process.returncode == 2
         error = "-c: error: Migration scripts directory not found: absent"
-        hints = ("--scripts", "project directory")
         assert process.stdout == ""
 
     stderr = re.sub(r"\x1b\[[0-9;]*m", "", process.stderr)
-    assert error in stderr.splitlines()
-    if tty == (True, True) and not machine:
-        for hint in hints:
-            assert hint in stderr.partition(error)[2]
+    assert stderr.endswith(f"{error}\n")
+    assert "Hint:" not in stderr
+    if case == "missing-url":
+        assert process.stderr == f"{error}\n"
+
+
+@pytest.mark.parametrize(
+    "options, error, shows_hint",
+    [
+        ({}, "missing", True),
+        ({"quiet": True}, "missing", False),
+        ({"format": "json"}, "missing", False),
+        ({}, "unrelated", False),
+        ({}, None, False),
+    ],
+    ids=["missing-scripts", "quiet", "json", "unrelated", "no-result"],
+)
+def test_show_directory_hint(monkeypatch, capsys, options, error, shows_hint):
+    from dblift.cli.presentation import show_directory_hint
+    from dblift.core.logger.results import OperationResult
+
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    messages = {
+        "missing": "Info operation failed: Migration scripts directory not found: migrations",
+        "unrelated": "Database connection failed",
+    }
+    result = OperationResult(success=False, error_message=messages[error]) if error else None
+
+    show_directory_hint(Namespace(**options), result)
+
+    stderr = capsys.readouterr().err
+    if shows_hint:
+        assert "project directory" in stderr
+        assert "--scripts PATH" in stderr
     else:
-        assert stderr.endswith(f"{error}\n")
-        if case == "missing-url":
-            assert process.stderr == f"{error}\n"
-        else:
-            assert "project directory" not in process.stderr
+        assert stderr == ""
 
 
 def test_invalid_database_url_keeps_its_own_error(tmp_path: Path) -> None:
